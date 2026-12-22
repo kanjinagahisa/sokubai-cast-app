@@ -1,0 +1,326 @@
+import { useMemo, useState } from 'react'
+import { Crown, HeartHandshake } from 'lucide-react'
+import { MobageAvatar } from '../../components/MobageAvatar'
+import { RankBadge } from '../../components/RankBadge'
+import { CategoryBars } from '../../components/CategoryChart'
+import { AREAS, CATEGORIES, pointsToRank } from '../../lib/ranks'
+import { useAppStore } from '../../store/AppStore'
+import type { ActivityArea, CastProfile, ProductCategory } from '../../types'
+
+type RankFilter = 'overall' | ProductCategory
+
+export function CastRankings() {
+  const { state, cheerCast } = useAppStore()
+  const [filter, setFilter] = useState<RankFilter>('overall')
+  const [area, setArea] = useState<ActivityArea | 'すべて'>('すべて')
+  const [selected, setSelected] = useState<CastProfile | null>(null)
+
+  const ranked = useMemo(() => {
+    let list = [...state.casts]
+    if (area !== 'すべて') {
+      list = list.filter((c) => c.areas.includes(area))
+    }
+    list.sort((a, b) => {
+      if (filter === 'overall') return b.points - a.points
+      return b.categoryScores[filter] - a.categoryScores[filter]
+    })
+    return list
+  }, [state.casts, filter, area])
+
+  const top3 = ranked.slice(0, 3)
+  const rest = ranked.slice(3)
+  const myIndex = ranked.findIndex((c) => c.id === state.currentCastId)
+  const me = myIndex >= 0 ? ranked[myIndex] : null
+
+  function metricOf(cast: CastProfile) {
+    return filter === 'overall'
+      ? `${cast.points.toLocaleString()} Pt`
+      : `強み ${cast.categoryScores[filter]}`
+  }
+
+  function onCheer(id: string) {
+    const result = cheerCast(id)
+    window.alert(result.message)
+  }
+
+  return (
+    <div className="space-y-4 pb-28">
+      <div>
+        <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--color-cast-secondary)]">
+          TOP PERFORMERS
+        </p>
+        <h1 className="font-display text-2xl font-black text-[var(--color-cast-text)]">
+          ランキング
+        </h1>
+        <p className="text-sm text-[var(--color-cast-muted)]">
+          応援（拍手・あいさつ）でチームを盛り上げよう
+        </p>
+      </div>
+
+      {top3.length >= 3 && (
+        <section className="jewel-card rounded-[28px] p-4 pt-6">
+          <div className="grid grid-cols-3 items-end gap-2">
+            <PodiumCard
+              place={2}
+              cast={top3[1]}
+              metric={metricOf(top3[1])}
+              rank={pointsToRank(top3[1].points, state.settings.rankThresholds)}
+              onClick={() => setSelected(top3[1])}
+              heightClass="h-16"
+            />
+            <PodiumCard
+              place={1}
+              cast={top3[0]}
+              metric={metricOf(top3[0])}
+              rank={pointsToRank(top3[0].points, state.settings.rankThresholds)}
+              onClick={() => setSelected(top3[0])}
+              heightClass="h-[90px]"
+              featured
+            />
+            <PodiumCard
+              place={3}
+              cast={top3[2]}
+              metric={metricOf(top3[2])}
+              rank={pointsToRank(top3[2].points, state.settings.rankThresholds)}
+              onClick={() => setSelected(top3[2])}
+              heightClass="h-12"
+            />
+          </div>
+        </section>
+      )}
+
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        <FilterChip
+          active={filter === 'overall'}
+          onClick={() => setFilter('overall')}
+          label="総合"
+        />
+        {CATEGORIES.map((cat) => (
+          <FilterChip
+            key={cat}
+            active={filter === cat}
+            onClick={() => setFilter(cat)}
+            label={cat}
+          />
+        ))}
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        <FilterChip
+          active={area === 'すべて'}
+          onClick={() => setArea('すべて')}
+          label="全エリア"
+        />
+        {AREAS.map((a) => (
+          <FilterChip
+            key={a}
+            active={area === a}
+            onClick={() => setArea(a)}
+            label={a}
+          />
+        ))}
+      </div>
+
+      <ol className="space-y-2">
+        {(top3.length < 3 ? ranked : rest).map((cast, index) => {
+          const place = top3.length < 3 ? index + 1 : index + 4
+          const rank = pointsToRank(cast.points, state.settings.rankThresholds)
+          const isMe = cast.id === state.currentCastId
+          return (
+            <li key={cast.id}>
+              <div
+                className={`flex w-full items-center gap-3 rounded-[20px] p-3 shadow-card ${
+                  isMe
+                    ? 'bg-[var(--color-cast-surface-alt)] ring-1 ring-[var(--color-cast-primary)]/30'
+                    : 'bg-white'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelected(cast)}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <span className="font-numeric flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-cast-bg)] text-sm font-extrabold text-[var(--color-cast-muted)]">
+                    {place}
+                  </span>
+                  <MobageAvatar equipped={cast.equipped} size={52} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate font-extrabold">{cast.avatarName}</p>
+                      <RankBadge rank={rank} size="sm" />
+                    </div>
+                    <p className="truncate text-xs text-[var(--color-cast-muted)]">
+                      {cast.areas.join('・')} ・ {metricOf(cast)} · 応援{' '}
+                      {cast.cheeredBy.length}
+                    </p>
+                  </div>
+                </button>
+                {!isMe && (
+                  <button
+                    type="button"
+                    onClick={() => onCheer(cast.id)}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF3E8] px-2.5 py-1.5 text-[10px] font-extrabold text-[var(--color-cast-primary-dark)]"
+                  >
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                    応援
+                  </button>
+                )}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+
+      {me && (
+        <div className="fixed bottom-[72px] left-0 right-0 z-20 px-4">
+          <div className="mx-auto flex max-w-lg items-center gap-3 rounded-[20px] border border-[var(--color-cast-primary)]/25 bg-[var(--color-cast-text)] px-4 py-3 text-white shadow-elevated">
+            <div>
+              <p className="text-[10px] font-bold tracking-[0.16em] text-white/60">
+                YOUR RANK
+              </p>
+              <p className="font-numeric text-xl font-black">#{myIndex + 1}</p>
+            </div>
+            <MobageAvatar equipped={me.equipped} size={44} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-extrabold">{me.avatarName}</p>
+              <p className="font-numeric text-xs text-white/70">{metricOf(me)}</p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selected && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#202C43]/45 sm:items-center sm:p-4">
+          <button
+            type="button"
+            className="absolute inset-0"
+            aria-label="閉じる"
+            onClick={() => setSelected(null)}
+          />
+          <div className="relative w-full max-w-md animate-[slideUp_0.28s_ease-out] rounded-t-[28px] bg-white p-5 shadow-elevated sm:rounded-[28px]">
+            <div className="flex items-start gap-4">
+              <MobageAvatar equipped={selected.equipped} size={110} speech={selected.speechBubble} />
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-display text-xl font-black">
+                    {selected.avatarName}
+                  </h3>
+                  <RankBadge
+                    rank={pointsToRank(
+                      selected.points,
+                      state.settings.rankThresholds,
+                    )}
+                  />
+                </div>
+                <p className="mt-1 font-numeric text-sm text-[var(--color-cast-muted)]">
+                  累計 {selected.points.toLocaleString()} Pt · 応援{' '}
+                  {selected.cheeredBy.length}
+                </p>
+                <p className="text-xs text-[var(--color-cast-muted)]">
+                  活動エリア: {selected.areas.join('・')}
+                </p>
+                {selected.id !== state.currentCastId && (
+                  <button
+                    type="button"
+                    onClick={() => onCheer(selected.id)}
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[var(--color-cast-primary)] px-3 py-1.5 text-xs font-extrabold text-white"
+                  >
+                    <HeartHandshake className="h-3.5 w-3.5" />
+                    拍手・あいさつ
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="mt-4">
+              <p className="mb-2 text-sm font-extrabold">カテゴリパラメータ</p>
+              <CategoryBars scores={selected.categoryScores} emphasizeTop />
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="btn-cast-primary mt-4 w-full"
+            >
+              閉じる
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PodiumCard({
+  place,
+  cast,
+  metric,
+  rank,
+  onClick,
+  heightClass,
+  featured = false,
+}: {
+  place: 1 | 2 | 3
+  cast: CastProfile
+  metric: string
+  rank: ReturnType<typeof pointsToRank>
+  onClick: () => void
+  heightClass: string
+  featured?: boolean
+}) {
+  const tones = {
+    1: 'from-[#FFE9A7] to-[#E7AD32]',
+    2: 'from-[#E8EEF5] to-[#B7C7D8]',
+    3: 'from-[#F0E0D0] to-[#C4A484]',
+  } as const
+
+  return (
+    <button type="button" onClick={onClick} className="text-center">
+      <div className={`relative mx-auto ${featured ? 'scale-110' : ''}`}>
+        {place === 1 && (
+          <Crown className="absolute -top-5 left-1/2 h-5 w-5 -translate-x-1/2 text-[#E7AD32] drop-shadow" />
+        )}
+        <div className="mx-auto w-fit overflow-hidden rounded-[14px] ring-1 ring-black/10">
+          <MobageAvatar
+            equipped={cast.equipped}
+            size={featured ? 86 : 68}
+            animate={false}
+            className="!rounded-[14px] !shadow-md"
+          />
+        </div>
+        <div className="absolute -bottom-1 left-1/2 -translate-x-1/2">
+          <RankBadge rank={rank} size="sm" />
+        </div>
+      </div>
+      <p className="mt-3 truncate text-xs font-extrabold">{cast.avatarName}</p>
+      <p className="font-numeric text-[11px] font-bold text-[var(--color-cast-muted)]">
+        {metric}
+      </p>
+      <div
+        className={`mt-2 flex ${heightClass} items-start justify-center rounded-t-[16px] bg-gradient-to-b ${tones[place]} pt-2 shadow-inner`}
+      >
+        <span className="font-numeric text-lg font-black text-[#202C43]/80">
+          {place}
+        </span>
+      </div>
+    </button>
+  )
+}
+
+function FilterChip({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean
+  onClick: () => void
+  label: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={active ? 'jewel-tab-active' : 'jewel-tab'}
+    >
+      {label}
+    </button>
+  )
+}

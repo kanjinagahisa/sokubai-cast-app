@@ -1,0 +1,254 @@
+import type { EquippedLayers } from './avatar'
+
+export type OverallRank = 'S' | 'A' | 'B' | 'C' | 'D' | 'E'
+export type DailyWageRank = 'S' | 'A' | 'B' | 'C'
+
+export type ProductCategory =
+  | '食品・飲料'
+  | '健康グッズ'
+  | '美容・コスメ'
+  | '家電・ガジェット'
+  | 'サービス案内'
+
+export type ActivityArea = '福岡' | '北九州' | '関西' | '関東' | '九州その他'
+export type ReportStatus = 'pending' | 'approved' | 'rejected'
+export type AppRole = 'cast' | 'admin' | 'login'
+export type CastTab =
+  | 'home'
+  | 'dressup'
+  | 'shop'
+  | 'ranking'
+  | 'reports'
+  | 'community'
+export type AdminTab = 'directory' | 'approval' | 'jobs' | 'chat' | 'settings'
+export type UserRole = 'cast' | 'admin'
+export type JobStatus = 'open' | 'closed' | 'draft'
+export type ApplicationStatus = 'applied' | 'accepted' | 'rejected' | 'cancelled'
+export type ChatSenderRole = 'cast' | 'admin'
+export type CategoryScores = Record<ProductCategory, number>
+export type AdminStaffRole = 'reviewer' | 'admin' | 'owner'
+
+export interface CastProfile {
+  id: string
+  avatarName: string
+  realName: string
+  email: string
+  phone: string
+  /** 実績Pt（フィールド成果・出勤など）= ランキング用累計 */
+  points: number
+  /** コイン（ログイン・出勤・応援） */
+  coins: number
+  unlockedPartIds: string[]
+  equipped: EquippedLayers
+  speechBubble: string
+  areas: ActivityArea[]
+  categoryScores: CategoryScores
+  availability: string
+  nominationEligible: boolean
+  utageStatus: 'registered' | 'onboarding' | 'active' | 'paused'
+  dailyWageHintRank: DailyWageRank
+  loginDayIndex: number
+  loginStreak: number
+  lastLoginClaimDate: string | null
+  attendanceCount: number
+  attendanceStreak: number
+  lastAttendanceDate: string | null
+  cheeredBy: string[]
+}
+
+export type FraudAlertType =
+  | '連続読込疑い'
+  | 'LINEブロック率上昇'
+  | '会場平均比で異常値'
+  | '短時間高件数'
+
+export interface FraudAlert {
+  type: FraudAlertType
+  message: string
+  severity: 'low' | 'medium' | 'high'
+}
+
+export interface ProductivityMetrics {
+  salesUpTo3000: number
+  sales3001to10000: number
+  sales10001to30000: number
+  salesOver30001: number
+  dedicatedQrTransitions: number
+  officialLineValidRegs: number
+}
+
+export interface PerformanceReport {
+  id: string
+  castId: string
+  date: string
+  venue: string
+  category: ProductCategory
+  achievedCount: number
+  metrics: ProductivityMetrics
+  estimatedDailyPoints: number
+  notes: string
+  evidenceLabel: string | null
+  status: ReportStatus
+  rejectReason: string | null
+  pointsAwarded: number
+  dailyWageRank: DailyWageRank | null
+  fraudAlerts: FraudAlert[]
+  submittedAt: string
+}
+
+export interface CommunityComment {
+  id: string
+  authorId: string
+  body: string
+  createdAt: string
+}
+
+export interface CommunityPost {
+  id: string
+  authorId: string
+  title: string
+  body: string
+  createdAt: string
+  reactions: {
+    like: string[]
+    useful: string[]
+    wow: string[]
+  }
+  comments: CommunityComment[]
+}
+
+export interface RankThresholds {
+  S: number
+  A: number
+  B: number
+  C: number
+  D: number
+}
+
+export interface DailyWageLadder {
+  C: number
+  B: number
+  A: number
+  S: number
+}
+
+export interface DailyWagePointThresholds {
+  S: number
+  A: number
+  B: number
+}
+
+export interface ProductivityPointWeights {
+  salesUpTo3000: number
+  sales3001to10000: number
+  sales10001to30000: number
+  salesOver30001: number
+  dedicatedQrTransitions: number
+  officialLineValidRegs: number
+}
+
+export interface AdminUser {
+  id: string
+  email: string
+  displayName: string
+  role: AdminStaffRole
+  active: boolean
+}
+
+export interface AppSettings {
+  rankThresholds: RankThresholds
+  minRankForNormalAssignment: OverallRank
+  nominationFeeYen: number
+  dailyWageLadder: DailyWageLadder
+  dailyWagePointThresholds: DailyWagePointThresholds
+  productivityWeights: ProductivityPointWeights
+  utageInviteLink: string
+  utageInviteCode: string
+  adminUsers: AdminUser[]
+}
+
+export interface GachaReveal {
+  partIds: string[]
+  at: string
+}
+
+/** Firestore users/{uid} document */
+export interface AuthUserProfile {
+  uid: string
+  email: string
+  displayName: string
+  role: UserRole
+  createdAt: string
+}
+
+export interface JobPosting {
+  id: string
+  title: string
+  venue: string
+  area: ActivityArea | string
+  category: ProductCategory
+  date: string
+  startTime: string
+  endTime: string
+  headcount: number
+  wageHint: string
+  description: string
+  status: JobStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export interface JobApplication {
+  id: string
+  jobId: string
+  castId: string
+  status: ApplicationStatus
+  note: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ChatMessage {
+  id: string
+  senderId: string
+  senderRole: ChatSenderRole
+  senderName: string
+  body: string
+  createdAt: string
+}
+
+export interface AppNotification {
+  id: string
+  userId: string
+  title: string
+  body: string
+  read: boolean
+  createdAt: string
+  link?: string
+}
+
+export interface AppState {
+  casts: CastProfile[]
+  reports: PerformanceReport[]
+  posts: CommunityPost[]
+  jobs: JobPosting[]
+  applications: JobApplication[]
+  notifications: AppNotification[]
+  /** Active cast↔admin chat thread messages (demo or selected cast) */
+  chatMessages: ChatMessage[]
+  /** Which castUid chat thread is open (admin picks; cast always own uid) */
+  activeChatCastId: string | null
+  settings: AppSettings
+  currentCastId: string
+  role: AppRole
+  castTab: CastTab
+  adminTab: AdminTab
+  clientPresentationMode: boolean
+  demoAdminEmail: string
+  lastGacha: GachaReveal | null
+  settingsModalOpen: boolean
+  /** Firebase Auth session (null in demo / signed out) */
+  authUser: AuthUserProfile | null
+  authReady: boolean
+  authError: string | null
+}

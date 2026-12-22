@@ -1,0 +1,191 @@
+import { LogOut, Settings, X } from 'lucide-react'
+import { getFirebaseStatus, isFirebaseConfigured } from '../lib/firebase'
+import { useAppStore } from '../store/AppStore'
+import type { AppRole } from '../types'
+
+const roles: { id: AppRole; label: string }[] = [
+  { id: 'cast', label: 'キャスト' },
+  { id: 'admin', label: '管理者・商談' },
+  { id: 'login', label: 'ログイン画面' },
+]
+
+export function SettingsGearButton({ onBlue = false }: { onBlue?: boolean }) {
+  const { setSettingsModalOpen } = useAppStore()
+  return (
+    <button
+      type="button"
+      onClick={() => setSettingsModalOpen(true)}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-full shadow-card transition ${
+        onBlue
+          ? 'border border-white/40 bg-white/20 text-white hover:bg-white/30'
+          : 'border border-[var(--color-cast-border)] bg-white text-[var(--color-cast-muted)] hover:text-[var(--color-cast-text)]'
+      }`}
+      aria-label="設定"
+    >
+      <Settings className="h-4 w-4" />
+    </button>
+  )
+}
+
+export function SettingsModal() {
+  const {
+    state,
+    setRole,
+    tryEnterAdmin,
+    setCurrentCastId,
+    setDemoAdminEmail,
+    resetDemo,
+    setSettingsModalOpen,
+    signOut,
+    isLive,
+  } = useAppStore()
+  const mode = getFirebaseStatus()
+
+  if (!state.settingsModalOpen) return null
+
+  function onRole(role: AppRole) {
+    if (isLive) return
+    if (role === 'admin') {
+      const result = tryEnterAdmin()
+      if (!result.ok) {
+        window.alert(result.message)
+        setRole('login')
+        return
+      }
+      setSettingsModalOpen(false)
+      return
+    }
+    setRole(role)
+    setSettingsModalOpen(false)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+      <button
+        type="button"
+        className="absolute inset-0 cursor-default"
+        aria-label="閉じる"
+        onClick={() => setSettingsModalOpen(false)}
+      />
+      <div className="relative w-full max-w-md rounded-[24px] bg-white p-5 shadow-elevated">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--color-cast-muted)]">
+              SETTINGS
+            </p>
+            <h2 className="font-display text-lg font-black">
+              {isLive ? 'アカウント設定' : 'デモ設定'}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSettingsModalOpen(false)}
+            className="rounded-full p-2 text-[var(--color-cast-muted)] hover:bg-[var(--color-cast-bg)]"
+            aria-label="閉じる"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-4">
+          {state.authUser && (
+            <div className="rounded-[14px] bg-[var(--color-cast-bg)] px-3 py-2 text-xs">
+              <p className="font-bold text-slate-800">{state.authUser.displayName}</p>
+              <p className="text-slate-500">{state.authUser.email}</p>
+              <p className="mt-1 font-semibold text-[#1e4fd6]">
+                role: {state.authUser.role}
+              </p>
+            </div>
+          )}
+
+          {!isLive && (
+            <>
+              <div>
+                <p className="mb-2 text-xs font-bold text-[var(--color-cast-muted)]">
+                  画面切替
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {roles.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => onRole(r.id)}
+                      className={`rounded-full px-3 py-1.5 text-xs font-bold ${
+                        state.role === r.id
+                          ? 'bg-[var(--color-cast-text)] text-white'
+                          : 'bg-[var(--color-cast-bg)] text-[var(--color-cast-muted)]'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-[var(--color-cast-muted)]">
+                  表示キャスト（デモ切替）
+                </span>
+                <select
+                  value={state.currentCastId}
+                  onChange={(e) => setCurrentCastId(e.target.value)}
+                  className="field"
+                >
+                  {state.casts.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.avatarName}（{c.realName}）
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-[var(--color-cast-muted)]">
+                  管理者メール（許可リスト照合）
+                </span>
+                <input
+                  className="field"
+                  value={state.demoAdminEmail}
+                  onChange={(e) => setDemoAdminEmail(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+
+          <p className="rounded-[14px] bg-[var(--color-cast-bg)] px-3 py-2 text-[11px] font-semibold text-[var(--color-cast-muted)]">
+            データ:{' '}
+            {mode === 'demo' ? 'localStorage デモ' : 'Firebase接続'} · v8
+          </p>
+
+          {(isLive || isFirebaseConfigured) && (
+            <button
+              type="button"
+              onClick={() => {
+                void signOut().then(() => setSettingsModalOpen(false))
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-700"
+            >
+              <LogOut className="h-4 w-4" />
+              サインアウト
+            </button>
+          )}
+
+          {!isLive && (
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('デモデータを初期状態に戻しますか？')) {
+                  resetDemo()
+                  setSettingsModalOpen(false)
+                }
+              }}
+              className="w-full rounded-[14px] border border-rose-200 bg-rose-50 py-2.5 text-sm font-bold text-rose-700"
+            >
+              データを初期化
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

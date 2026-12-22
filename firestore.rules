@@ -1,0 +1,126 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function hasUserDoc() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // Role lives in users/{uid}.role — 'cast' | 'admin'
+    function isAdmin() {
+      return hasUserDoc() && userDoc().role == 'admin';
+    }
+
+    function isCast() {
+      return hasUserDoc() && userDoc().role == 'cast';
+    }
+
+    function isOwnerUid(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Auth profile / role document
+    match /users/{userId} {
+      allow read: if isSignedIn() && (isOwnerUid(userId) || isAdmin());
+      allow create: if isOwnerUid(userId)
+        && request.resource.data.role in ['cast', 'admin']
+        && request.resource.data.keys().hasAll(['email', 'role', 'displayName', 'createdAt']);
+      // Casts may update own non-role fields; admins may update any user
+      allow update: if isAdmin()
+        || (isOwnerUid(userId)
+            && request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    // Cast public profiles (radar scores, rank, area, bio, avatar, etc.)
+    match /casts/{castId} {
+      allow read: if isSignedIn();
+      allow create: if isAdmin() || isOwnerUid(castId);
+      allow update: if isAdmin() || isOwnerUid(castId);
+      allow delete: if isAdmin();
+    }
+
+    // Jobs / events
+    match /jobs/{jobId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Applications / shifts
+    match /applications/{appId} {
+      allow read: if isSignedIn()
+        && (isAdmin() || resource.data.castId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.castId == request.auth.uid;
+      allow update: if isAdmin()
+        || (isOwnerUid(resource.data.castId)
+            && request.resource.data.castId == resource.data.castId);
+      allow delete: if isAdmin();
+    }
+
+    // Performance reports
+    match /reports/{reportId} {
+      allow read: if isSignedIn()
+        && (isAdmin() || resource.data.castId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.castId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      allow update: if isAdmin()
+        || (isOwnerUid(resource.data.castId)
+            && resource.data.status == 'pending'
+            && request.resource.data.castId == resource.data.castId);
+      allow delete: if isAdmin();
+    }
+
+    // Community posts
+    match /posts/{postId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn()
+        && request.resource.data.authorId == request.auth.uid;
+      allow update: if isSignedIn();
+      allow delete: if isAdmin() || resource.data.authorId == request.auth.uid;
+    }
+
+    // App settings (rank thresholds, admin allowlist, etc.)
+    match /settings/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // In-app chat: one thread per cast (chats/{castUid}/messages/{messageId})
+    match /chats/{castUid} {
+      allow read: if isAdmin() || isOwnerUid(castUid);
+      allow create, update: if isAdmin() || isOwnerUid(castUid);
+
+      match /messages/{messageId} {
+        allow read: if isAdmin() || isOwnerUid(castUid);
+        allow create: if (isAdmin() || isOwnerUid(castUid))
+          && request.resource.data.keys().hasAll(['senderId', 'senderRole', 'body', 'createdAt'])
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0
+          && request.resource.data.body.size() <= 2000
+          && request.resource.data.senderId == request.auth.uid;
+        allow update, delete: if isAdmin();
+      }
+    }
+
+    // Notifications
+    match /notifications/{notifId} {
+      allow read: if isSignedIn()
+        && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow create: if isAdmin()
+        || (isSignedIn() && request.resource.data.userId == request.auth.uid);
+      allow update: if isSignedIn()
+        && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow delete: if isAdmin() || resource.data.userId == request.auth.uid;
+    }
+  }
+}
