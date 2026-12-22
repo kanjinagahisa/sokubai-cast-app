@@ -17,12 +17,18 @@ import {
   GACHA_REFUND,
 } from '../../lib/bonuses'
 import { GachaShow } from './GachaShow'
+import { useMedia, WIDE_SCREEN } from '../../lib/useMedia'
 import { useAppStore } from '../../store/AppStore'
 import { MOBAGE_SLOT_LABELS } from '../../types/avatar'
 import type { MobageItem } from '../../types/avatar'
 
 type ShopTab = 'キャラガチャ' | '頭・顔アイテム' | '背景など' | '実績Pt限定'
-const TABS: ShopTab[] = ['キャラガチャ', '頭・顔アイテム', '背景など', '実績Pt限定']
+const TABS: ShopTab[] = [
+  'キャラガチャ',
+  '頭・顔アイテム',
+  '背景など',
+  '実績Pt限定',
+]
 
 const isAccessory = (i: MobageItem) => i.slot === 'head' || i.slot === 'face'
 
@@ -44,6 +50,7 @@ export function CastShop() {
   } = useAppStore()
   const [tab, setTab] = useState<ShopTab>('キャラガチャ')
   // 演出を見終わったガチャの日時。結果の一覧はそのあとに出す
+  const wide = useMedia(WIDE_SCREEN)
   const [watchedAt, setWatchedAt] = useState<string | null>(null)
   const [toastView, toast] = useToast()
   const owned = new Set(currentCast.unlockedPartIds)
@@ -68,10 +75,13 @@ export function CastShop() {
   }
 
   return (
-    <div className="space-y-4 pb-4">
-      <PageTitle title="ショップ" lead="コインでなかまを集めて、アイテムをそろえよう" />
+    <div className="wa-shop space-y-4 pb-4">
+      <PageTitle
+        title="ショップ"
+        lead="コインでなかまを集めて、アイテムをそろえよう"
+      />
 
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      <div className="wa-tabs flex gap-1.5 overflow-x-auto pb-1">
         {TABS.map((t) => (
           <button
             key={t}
@@ -137,7 +147,7 @@ export function CastShop() {
           </p>
         </section>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="wa-shelf grid gap-3 sm:grid-cols-2">
           {SHELVES[tab].map((item) => {
             const has = owned.has(item.id)
             return (
@@ -195,7 +205,7 @@ export function CastShop() {
         <div
           className="wa-result"
           style={{
-            backgroundImage: `url(${mobageSrc('assets/gacha/bg_result.webp')})`,
+            backgroundImage: `url(${mobageSrc(`assets/gacha/bg_result${wide ? '_wide' : ''}.webp`)})`,
           }}
           role="dialog"
           aria-modal="true"

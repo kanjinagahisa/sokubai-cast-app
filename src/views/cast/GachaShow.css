@@ -58,13 +58,18 @@
   filter: blur(14px);
   animation: gs-pulse 0.5s ease-in-out infinite alternate;
 }
-.gs-gold {
+.gs-hint,
+.gs-title {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 6%;
   text-align: center;
+}
+.gs-hint {
+  bottom: 6%;
   font-size: min(7vw, 3.6dvh);
+}
+.gs-gold {
   letter-spacing: 0.08em;
   color: #f1cd78;
   background: var(--gold);
@@ -72,7 +77,7 @@
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 2px 1px #2a1204) drop-shadow(0 0 9px rgb(255 190 70 / 0.55));
 }
-.gs[data-lucky='true'] .gs-gold {
+.gs[data-lucky='true'] .gs-hint {
   animation: gs-throb 0.45s ease-in-out infinite alternate;
 }
 
@@ -444,7 +449,7 @@
   width: 136%;
   max-width: none;
   height: auto;
-  max-height: max(120px, 100dvh - 430px);
+  max-height: max(120px, 100dvh - 452px);
   margin: 6px -18% 8px;
 }
 .wa-result-cards h3 {
@@ -477,26 +482,113 @@
   }
 }
 
-/* 横向きのスマホなど、高さが足りないとき */
-@media (max-height: 520px) {
+/* パソコン・スマホ横向き：キャラを左、名札を右に置く（条件は lib/useMedia.ts の WIDE_SCREEN） */
+@media (orientation: landscape) and (min-width: 640px) {
+  .gs-stage {
+    width: 100%;
+  }
+  .gs-title {
+    top: 12.5dvh;
+    font-size: 9dvh;
+    line-height: 1.1;
+  }
+  .gs-hint {
+    bottom: 1.5dvh;
+    font-size: max(20px, 5.4dvh);
+  }
+  /* 明るい床や空の上でも読めるように、文字のふちを濃くする */
+  .gs-hint,
+  .gs-title {
+    color: #ffe39a;
+    background: none;
+    -webkit-text-fill-color: currentColor;
+    -webkit-text-stroke: 0.16em #3a1a06;
+    paint-order: stroke fill;
+    filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.7));
+  }
+  /* 光の中心がキャラの後ろに来るように、背景を左へずらす */
+  .gs-bg {
+    left: -28%;
+    width: 128%;
+  }
   .gs-chara {
-    top: 8px;
-    height: calc(100% - 12px);
+    left: 6%;
+    top: 3dvh;
+    width: 60%;
+    height: 96dvh;
+  }
+  .gs-shout {
+    left: 55%;
+    top: 21dvh;
+    font-size: clamp(14px, 3.6dvh, 26px);
   }
   .gs-plate {
-    left: 4%;
-    bottom: 60px;
-    width: 30%;
+    left: 55%;
+    bottom: auto;
+    top: 36dvh;
+    width: min(38vw, 520px);
+    padding: 3.4dvh 16px;
     translate: 0;
+  }
+  .gs-rarity {
+    font-size: max(14px, 2.6dvh);
+  }
+  .gs-plate p {
+    font-size: max(13px, 2.8dvh);
+  }
+  .gs-plate h2 {
+    font-size: 8.4dvh;
   }
   .gs-stamp {
-    right: 20%;
-    bottom: 90px;
+    left: calc(55% + min(38vw, 520px) - 15dvh);
+    right: auto;
+    bottom: auto;
+    top: 56dvh;
+    width: 22dvh;
   }
   .gs-next {
-    left: auto;
-    right: 4%;
-    translate: 0;
+    left: calc(55% + min(19vw, 260px));
+    bottom: 9dvh;
+    min-width: 200px;
+  }
+  .gs-tools {
+    right: max(14px, env(safe-area-inset-right));
+  }
+}
+/* スマホ横向きの結果：カードの中も横に並べて、1画面におさめる */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
+  .wa-result {
+    padding-block: 52px 6px;
+    gap: 7px;
+  }
+  .wa-result > h2 {
+    font-size: 24px;
+  }
+  .wa-result-cards {
+    max-width: 800px;
+  }
+  .wa-result-cards article {
+    display: grid;
+    grid-template-columns: 44% minmax(0, 1fr);
+    align-content: center;
+    align-items: center;
+    max-width: 262px;
+    padding: 12px 10px;
+  }
+  .wa-result-cards article > * {
+    grid-column: 2;
+  }
+  .wa-result-cards svg {
+    grid-area: 1 / 1 / span 5;
+    width: 124%;
+    max-height: 158px;
+    margin: 0 -12%;
+  }
+  .wa-result-cards .gs-rarity {
+    justify-self: center;
+  }
+  .wa-result .btn-cast-pearl {
+    min-height: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

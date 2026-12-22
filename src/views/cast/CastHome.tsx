@@ -65,7 +65,7 @@ export function CastHome() {
   }
 
   return (
-    <div className="space-y-4 pb-4">
+    <div className="wa-mypage space-y-4 pb-4">
       <section className="wa-paper">
         <div className="wa-bar">
           <h1 className="font-display min-w-0 truncate text-xl font-extrabold">

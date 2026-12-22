@@ -71,7 +71,7 @@ export function CastReports() {
   }
 
   return (
-    <div className="space-y-5 pb-4">
+    <div className="wa-reports space-y-5 pb-4">
       <PageTitle
         title="実績レポート"
         lead="件数を入れるとポイントを自動で試算します。承認後に累計へ反映されます"
@@ -79,7 +79,7 @@ export function CastReports() {
 
       <form
         onSubmit={onSubmit}
-        className="wa-paper space-y-3 p-4"
+        className="wa-report-form wa-paper space-y-3 p-4"
       >
         <Field label="実施日">
           <input
@@ -113,7 +113,7 @@ export function CastReports() {
           </select>
         </Field>
 
-        <div className="rounded-[18px] bg-[var(--color-cast-bg)] p-3">
+        <div className="wa-report-counts rounded-[18px] bg-[var(--color-cast-bg)] p-3">
           <p className="mb-2 text-xs font-bold text-[var(--color-cast-text)]">
             生産性指標（件数）
           </p>

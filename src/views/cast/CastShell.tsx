@@ -12,6 +12,7 @@ import { CastReports } from './CastReports'
 import { CastCommunity } from './CastCommunity'
 import { CastJobs } from './CastJobs'
 import './castWa.css'
+import './castWide.css'
 import { CAST_NAV, homeAsset, type CommunityPane } from './castNav'
 
 function CommunityHub({
@@ -22,8 +23,8 @@ function CommunityHub({
   setPane: (pane: CommunityPane) => void
 }) {
   return (
-    <div className="space-y-4 pb-4">
-      <div className="flex gap-2">
+    <div className="wa-hub space-y-4 pb-4">
+      <div className="wa-hub-tabs flex gap-2">
         {(
           [
             ['board', '掲示板'],
@@ -82,7 +83,7 @@ export function CastShell() {
       </div>
 
       <nav className="game-dock fixed bottom-0 left-0 right-0 z-30">
-        <div className="mx-auto grid max-w-lg grid-cols-6 gap-1 px-2 py-1.5">
+        <div className="wa-dock mx-auto grid max-w-lg grid-cols-6 gap-1 px-2 py-1.5">
           {CAST_NAV.map((tab) => (
             <button
               key={tab.id}

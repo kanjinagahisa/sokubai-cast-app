@@ -1,18 +1,8 @@
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import type { HomeTheme } from '../../lib/homeTheme'
+import { useMedia } from '../../lib/useMedia'
 import { homeAsset } from './castNav'
 import { startHomeScene } from './sceneEngine'
-
-function useMedia(query: string): boolean {
-  return useSyncExternalStore(
-    (notify) => {
-      const media = window.matchMedia(query)
-      media.addEventListener('change', notify)
-      return () => media.removeEventListener('change', notify)
-    },
-    () => window.matchMedia(query).matches,
-  )
-}
 
 /** 季節の背景。children（キャラ）は、奥の花びらと手前の花びらの間に入る */
 export function HomeScene({

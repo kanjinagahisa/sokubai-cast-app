@@ -234,6 +234,30 @@
   filter: brightness(0.9) saturate(0.95);
 }
 
+/* 元絵より横に長い画面（スマホ横向きなど）：背景は端まで広げ、右の部品は右へ寄せる */
+@media (min-aspect-ratio: 16/9) {
+  .gh-stage {
+    --x: calc(100vw - 1280 * var(--u));
+    width: 100vw;
+  }
+  .gh-name {
+    left: calc(10 * var(--u) + env(safe-area-inset-left));
+  }
+  .gh-coin,
+  .gh-point,
+  .gh-lanterns,
+  .gh-gear {
+    translate: calc(var(--x) - env(safe-area-inset-right));
+  }
+  .gh-chara {
+    translate: calc(var(--x) * 0.4);
+  }
+  .gh-main,
+  .gh-nav {
+    translate: calc(var(--x) * 0.75);
+  }
+}
+
 /* 縦向き */
 @media (max-aspect-ratio: 1/1) {
   .gh-stage {

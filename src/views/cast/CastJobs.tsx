@@ -29,7 +29,7 @@ export function CastJobs() {
           現在オープン中の案件はありません。
         </p>
       )}
-      <ul className="space-y-3">
+      <ul className="wa-cards space-y-3">
         {openJobs.map((job) => {
           const applied = state.applications.some(
             (a) => a.jobId === job.id && a.castId === state.currentCastId,

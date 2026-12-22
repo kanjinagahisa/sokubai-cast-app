@@ -39,7 +39,7 @@ export function CastCommunity() {
         }
       />
 
-      <ul className="space-y-3">
+      <ul className="wa-cards space-y-3">
         {state.posts.map((post) => (
           <li
             key={post.id}

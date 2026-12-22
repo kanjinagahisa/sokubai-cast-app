@@ -1,0 +1,365 @@
+/* キャスト画面（ホーム以外）の、パソコンとスマホ横向きの配置。
+   メニューは左に縦に並べ、中身は横に2〜3列で見せる。縦向きの配置は castWa.css。
+   条件は lib/useMedia.ts の WIDE_SCREEN と同じ */
+@media (orientation: landscape) and (min-width: 640px) {
+  .app-shell-cast {
+    --rail: calc(84px + env(safe-area-inset-left));
+    --head: 62px;
+  }
+  .app-shell-cast .mobage-header > div {
+    max-width: none;
+    padding-inline: calc(14px + env(safe-area-inset-left))
+      calc(20px + env(safe-area-inset-right));
+  }
+
+  /* 左の縦メニュー */
+  .app-shell-cast .game-dock {
+    top: var(--head);
+    right: auto;
+    width: var(--rail);
+    padding: 0 0 0 env(safe-area-inset-left);
+    border-top: 0;
+    border-right: 2px solid #c99a45;
+    background: linear-gradient(90deg, #0d1838, #1a2d63);
+  }
+  .app-shell-cast .wa-dock {
+    height: 100%;
+    max-height: 560px;
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(6, minmax(0, 1fr));
+    gap: 2px;
+    padding: 8px 6px;
+  }
+  .app-shell-cast .game-dock-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .app-shell-cast .game-dock-item img {
+    width: auto;
+    max-width: 100%;
+    height: min(100%, 74px);
+    border-radius: 50%;
+  }
+  .app-shell-cast .game-dock-item[aria-current='page'] {
+    box-shadow: none;
+  }
+  .app-shell-cast .game-dock-item[aria-current='page'] img {
+    box-shadow:
+      0 0 0 2px #ffe08a,
+      0 0 14px rgb(255 214 120 / 0.7);
+  }
+
+  .app-shell-cast .wa-page {
+    min-height: calc(100dvh - var(--head));
+    max-width: none;
+    margin: 0;
+    padding: 16px calc(24px + env(safe-area-inset-right)) 24px
+      calc(var(--rail) + 24px);
+  }
+  .wa-page > .flex-1 {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+  }
+  .wa-page > .flex-1 > * {
+    padding-bottom: 0;
+  }
+  .wa-title {
+    padding: 9px 16px;
+  }
+  .wa-tabs {
+    flex-wrap: wrap;
+    margin-inline: 4px;
+    padding-inline: 0;
+  }
+  .wa-toast {
+    bottom: 24px;
+  }
+
+  /* マイページ：札を段組みにする */
+  .wa-mypage {
+    columns: 3 320px;
+    column-gap: 18px;
+  }
+  .wa-mypage > .wa-paper {
+    break-inside: avoid;
+    margin-block: 4px 18px;
+  }
+
+  /* きせかえ・ランキング：左は見たまま残り、右だけが動く */
+  .wa-split {
+    display: grid;
+    grid-template: 'side title' auto 'side main' 1fr / minmax(0, 340px) minmax(0, 1fr);
+    gap: 14px 20px;
+  }
+  .wa-split > * {
+    margin-block: 0 !important;
+  }
+  .wa-split > .wa-title {
+    grid-area: title;
+  }
+  .wa-split > .wa-main {
+    grid-area: main;
+  }
+  .wa-split > .wa-side {
+    grid-area: side;
+    align-self: start;
+    position: sticky;
+    top: calc(var(--head) + 16px);
+  }
+  .wa-side .wa-dress {
+    grid-template-columns: 1fr;
+  }
+  .wa-side .wa-dress > :first-child {
+    height: min(52dvh, 440px);
+  }
+  .wa-parts {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  }
+  .wa-myrank-wrap {
+    position: static;
+    padding: 0 4px;
+    margin-top: 14px;
+  }
+
+  /* ショップ：ガチャは左になかま、右にボタン */
+  .wa-shop .gacha-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    column-gap: 28px;
+    align-content: center;
+    min-height: min(560px, 100dvh - 250px);
+    padding: 24px 28px;
+  }
+  .wa-shop .gacha-banner > * {
+    grid-column: 2;
+  }
+  .wa-shop .wa-gacha-cast {
+    grid-area: 1 / 1 / span 7;
+    align-self: center;
+    height: min(440px, 100dvh - 300px);
+    margin: 0;
+  }
+  .wa-shop .wa-gacha-cast svg {
+    width: 50%;
+    margin-inline: -15%;
+  }
+  .wa-shop .gacha-banner > .grid {
+    margin-top: 18px;
+  }
+  .wa-shelf {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+
+  /* 実績レポート：入力は2列、右に提出履歴 */
+  .wa-reports {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 14px 20px;
+    align-items: start;
+  }
+  .wa-reports > * {
+    margin-block: 0 !important;
+  }
+  .wa-reports > .wa-title {
+    grid-column: 1 / -1;
+  }
+  .wa-report-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+  }
+  .wa-report-form > * {
+    grid-column: 1;
+    margin-block: 0 !important;
+  }
+  .wa-report-form > .wa-report-counts {
+    grid-area: 1 / 2 / span 4;
+  }
+  .wa-report-form > .wa-estimate {
+    grid-area: 5 / 2;
+  }
+  .wa-report-form > :last-child {
+    grid-area: 5 / 1;
+    align-self: end;
+  }
+
+  /* コミュ：切り替えを左に縦に並べ、投稿や案件は2列 */
+  .wa-hub {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .wa-hub > * {
+    margin-block: 0 !important;
+  }
+  .wa-hub-tabs {
+    position: sticky;
+    top: calc(var(--head) + 16px);
+    flex-direction: column;
+  }
+  .app-shell-cast .wa-hub-tabs button {
+    padding-block: 13px;
+    font-size: 14px;
+  }
+  .wa-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .wa-cards > * {
+    margin-block: 0 !important;
+  }
+
+  .app-shell-cast .chat-panel {
+    height: calc(100dvh - var(--head) - 40px);
+  }
+
+  /* 小窓は、上のバーに隠れない高さにおさめる */
+  .wa-page .fixed.inset-0.z-50 {
+    align-items: center;
+    padding: calc(var(--head) + 8px) 16px 8px;
+  }
+  .wa-page .fixed.inset-0.z-50 > :not(button) {
+    max-height: 100%;
+    overflow-y: auto;
+    border-radius: 16px;
+  }
+}
+
+/* 横に長い画面では、広い余白があるときだけランキングの列を広げる */
+@media (orientation: landscape) and (min-width: 1100px) {
+  .wa-split:has(> .wa-side > .wa-paper.pb-0) {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  }
+}
+
+/* スマホ横向き：高さが足りないので、上のバーと見出しを薄くする */
+@media (orientation: landscape) and (min-width: 640px) and (max-height: 520px) {
+  .app-shell-cast {
+    --rail: calc(62px + env(safe-area-inset-left));
+    --head: 46px;
+  }
+  .app-shell-cast .mobage-header > div {
+    padding-block: 2px;
+  }
+  .app-shell-cast .mobage-header .font-display {
+    font-size: 17px;
+  }
+  .app-shell-cast .wa-dock {
+    padding: 4px;
+  }
+  .app-shell-cast .wa-page {
+    padding: 10px calc(12px + env(safe-area-inset-right)) 12px
+      calc(var(--rail) + 12px);
+  }
+  .wa-title {
+    padding: 6px 14px;
+  }
+  .wa-title > div:first-child {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  .wa-title h1 {
+    flex: none;
+    font-size: 18px;
+  }
+  .wa-title p {
+    margin: 0;
+    overflow: hidden;
+    font-size: 11px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .wa-tabs {
+    flex-wrap: nowrap;
+  }
+  .app-shell-cast .wa-tabs :is(.jewel-tab, .jewel-tab-active) {
+    padding: 6px 10px;
+  }
+  .wa-mypage {
+    columns: 2;
+    column-gap: 12px;
+  }
+  .wa-split {
+    grid-template-columns: minmax(0, 290px) minmax(0, 1fr);
+    gap: 10px 14px;
+  }
+  .wa-split > .wa-side {
+    top: calc(var(--head) + 10px);
+  }
+  .wa-side .wa-dress {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .wa-side .wa-dress > :first-child {
+    height: calc(100dvh - var(--head) - 60px);
+    max-height: 250px;
+  }
+  .wa-parts {
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+  .wa-shop {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .wa-shop > * {
+    grid-column: 1 / -1;
+    margin-block: 0 !important;
+  }
+  .wa-shop > .wa-title {
+    grid-column: 1;
+  }
+  .wa-shop > .wa-tabs {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .wa-shop .wa-title p {
+    display: none;
+  }
+  .wa-shop .gacha-banner {
+    min-height: 0;
+    column-gap: 16px;
+    padding: 10px 16px;
+  }
+  .wa-shop .wa-gacha-cast {
+    height: min(100%, 250px);
+  }
+  .wa-shop .gacha-banner > :is(p, dl) {
+    margin-block: 4px 0;
+    font-size: 12px;
+  }
+  .wa-shop .gacha-banner > .grid {
+    margin-top: 8px;
+  }
+  .wa-shop .gacha-banner button {
+    padding-block: 7px !important;
+  }
+  .wa-reports {
+    grid-template-columns: 1fr;
+  }
+  .wa-hub {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .wa-hub-tabs {
+    top: calc(var(--head) + 10px);
+  }
+  .app-shell-cast .chat-panel {
+    height: calc(100dvh - var(--head) - 22px);
+  }
+  .app-shell-cast .wa-hub-tabs button {
+    padding: 11px 4px;
+    font-size: 12px;
+  }
+  .wa-cards {
+    gap: 12px;
+  }
+}
