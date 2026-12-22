@@ -4,123 +4,38 @@ import type {
   MobageSlot,
   PartRarity,
 } from '../types/avatar'
+import { ACCESSORY_ITEMS } from './accessoryItems'
+import { CHARACTER_ITEMS, legacyCharacterId } from './castCharacters'
 
 const asset = (rel: string) => `${import.meta.env.BASE_URL}assets/mobage/${rel}`
 
 export function mobageSrc(file: string | null | undefined): string | null {
   if (!file) return null
+  if (file.startsWith('assets/')) return `${import.meta.env.BASE_URL}${file}`
   if (file.startsWith('http') || file.startsWith('/') || file.startsWith('.')) {
-    return file.startsWith('assets/')
-      ? `${import.meta.env.BASE_URL}${file}`
-      : file
+    return file
   }
   return asset(file)
 }
 
 export const MOBAGE_ITEMS: MobageItem[] = [
-  // —— Characters (10) ——
-  {
-    id: 'char_f_casual',
-    slot: 'character',
-    name: 'カジュアル女子',
-    rarity: 'N',
-    unlock: 'initial',
-    priceCoins: null,
-    priceAchievementPt: null,
-    file: 'characters/char_f_casual.webp',
-  },
-  {
-    id: 'char_f_staff',
-    slot: 'character',
-    name: 'PRスタッフ制服',
-    rarity: 'R',
-    unlock: 'initial',
-    priceCoins: 280,
-    priceAchievementPt: null,
-    file: 'characters/char_f_staff.webp',
-  },
-  {
-    id: 'char_f_idol',
-    slot: 'character',
-    name: 'アイドルステージ',
-    rarity: 'SR',
-    unlock: 'login_bonus',
-    priceCoins: null,
-    priceAchievementPt: 120,
-    file: 'characters/char_f_idol.webp',
-  },
-  {
-    id: 'char_f_gothic',
-    slot: 'character',
-    name: 'ゴシックロリータ',
-    rarity: 'SR',
-    unlock: 'achievement_pt',
-    priceCoins: null,
-    priceAchievementPt: 160,
-    file: 'characters/char_f_gothic.webp',
-  },
-  {
-    id: 'char_f_royal',
-    slot: 'character',
-    name: 'ロイヤルプリンセス',
-    rarity: 'SSR',
-    unlock: 'rank_reward',
-    priceCoins: null,
-    priceAchievementPt: 320,
-    file: 'characters/char_f_royal.webp',
-  },
-  {
-    id: 'char_f_cyber',
-    slot: 'character',
-    name: 'サイバーPR',
-    rarity: 'SR',
-    unlock: 'coin',
-    priceCoins: 480,
-    priceAchievementPt: null,
-    file: 'characters/char_f_cyber.webp',
-  },
-  {
-    id: 'char_m_casual',
-    slot: 'character',
-    name: 'カジュアル男子',
-    rarity: 'N',
-    unlock: 'coin',
-    priceCoins: 120,
-    priceAchievementPt: null,
-    file: 'characters/char_m_casual.webp',
-  },
-  {
-    id: 'char_m_staff',
-    slot: 'character',
-    name: '男性スタッフ制服',
-    rarity: 'R',
-    unlock: 'coin',
-    priceCoins: 260,
-    priceAchievementPt: null,
-    file: 'characters/char_m_staff.webp',
-  },
-  {
-    id: 'char_m_prince',
-    slot: 'character',
-    name: 'シルバープリンス',
-    rarity: 'SR',
-    unlock: 'achievement_pt',
-    priceCoins: null,
-    priceAchievementPt: 180,
-    file: 'characters/char_m_prince.webp',
-  },
-  {
-    id: 'char_m_sovereign',
-    slot: 'character',
-    name: '黄金ソブリン',
-    rarity: 'SSR',
-    unlock: 'rank_reward',
-    priceCoins: null,
-    priceAchievementPt: 340,
-    file: 'characters/char_m_sovereign.webp',
-  },
+  // —— キャラ（20人。castCharacters.ts で管理） ——
+  ...CHARACTER_ITEMS,
+
+  // —— 頭・顔のアイテム（絵は components/Accessories.tsx） ——
+  ...ACCESSORY_ITEMS,
 
   // —— Backgrounds (6) ——
+  {
+    id: 'bg_sakura_street',
+    slot: 'background',
+    name: '桜の通り',
+    rarity: 'N',
+    unlock: 'initial',
+    priceCoins: null,
+    priceAchievementPt: null,
+    file: 'assets/home/season/bg_spring.webp',
+  },
   {
     id: 'bg_pastel_cafe',
     slot: 'background',
@@ -402,7 +317,8 @@ export const MOBAGE_ITEMS: MobageItem[] = [
 export const MOBAGE_ITEM_COUNT = MOBAGE_ITEMS.length
 
 export function getMobageItem(id: string): MobageItem | undefined {
-  return MOBAGE_ITEMS.find((i) => i.id === id)
+  const current = legacyCharacterId(id)
+  return MOBAGE_ITEMS.find((i) => i.id === current)
 }
 
 export function itemsBySlot(slot: MobageSlot): MobageItem[] {
@@ -415,55 +331,40 @@ export function initialMobageIds(): string[] {
 
 export function defaultLoadout(): EquippedLoadout {
   return {
-    character: 'char_f_staff',
-    background: 'bg_pastel_cafe',
-    frame: 'frame_pastel_lace',
+    character: 'cast_f01',
+    head: 'head_none',
+    face: 'face_none',
+    background: 'bg_sakura_street',
+    frame: 'frame_none',
     wings: 'wings_none',
     pet: 'pet_none',
-    effect: 'fx_stars',
+    effect: 'fx_none',
     mood: 'mood_original',
   }
 }
 
-/** Showcase SSR demo loadouts for 1-tap try-on */
+/** 見本用のコーデ（デモのときだけ使う） */
 export const DEMO_LOADOUTS: { id: string; label: string; loadout: EquippedLoadout }[] = [
   {
-    id: 'demo-royal',
-    label: 'ロイヤルプリンセス SSR',
+    id: 'demo-usagi',
+    label: 'うさ耳×サングラス',
     loadout: {
-      character: 'char_f_royal',
-      background: 'bg_gold_vip',
-      frame: 'frame_gold_rococo',
+      ...defaultLoadout(),
+      head: 'head_usagi',
+      face: 'face_sunglasses',
+      effect: 'fx_petals',
+    },
+  },
+  {
+    id: 'demo-hime',
+    label: '桜姫のごほうびコーデ',
+    loadout: {
+      ...defaultLoadout(),
+      character: 'cast_f10',
+      head: 'head_crown',
       wings: 'extra_wings_angel',
       pet: 'extra_pet_cat',
       effect: 'fx_sparkles',
-      mood: 'mood_royal_gold',
-    },
-  },
-  {
-    id: 'demo-gothic',
-    label: 'ゴシックロリータ',
-    loadout: {
-      character: 'char_f_gothic',
-      background: 'bg_gothic_ballroom',
-      frame: 'frame_gothic_silver',
-      wings: 'extra_wings_gothic',
-      pet: 'pet_none',
-      effect: 'fx_petals',
-      mood: 'mood_midnight',
-    },
-  },
-  {
-    id: 'demo-prince',
-    label: 'シルバープリンス',
-    loadout: {
-      character: 'char_m_prince',
-      background: 'bg_starry_palace',
-      frame: 'frame_gothic_silver',
-      wings: 'wings_none',
-      pet: 'extra_pet_cat',
-      effect: 'fx_stars',
-      mood: 'mood_cool_blue',
     },
   },
 ]

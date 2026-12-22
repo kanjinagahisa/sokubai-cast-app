@@ -8,9 +8,12 @@ export type UnlockSource =
   | 'attendance_bonus'
   | 'rank_reward'
   | 'demo'
+  | 'gacha'
 
 export type MobageSlot =
   | 'character'
+  | 'head'
+  | 'face'
   | 'background'
   | 'frame'
   | 'wings'
@@ -31,11 +34,17 @@ export interface MobageItem {
   /** CSS filter for mood presets */
   filter?: string
   description?: string
+  /** 本番の絵に差し替える前の仮の絵 */
+  temporaryArt?: boolean
 }
 
-/** Equipped Mobage sprite loadout (v4) */
+/** 今つけているもの */
 export interface EquippedLoadout {
   character: string
+  /** 頭につけるもの（うさ耳など） */
+  head: string
+  /** 顔につけるもの（サングラスなど） */
+  face: string
   background: string
   frame: string
   wings: string
@@ -50,7 +59,9 @@ export type AvatarSlot = MobageSlot
 export type AvatarPart = MobageItem
 
 export const MOBAGE_SLOT_LABELS: Record<MobageSlot, string> = {
-  character: 'キャラ＆衣装',
+  character: 'キャラ',
+  head: '頭',
+  face: '顔',
   background: '背景',
   frame: 'フレーム',
   wings: '羽根・オーラ',
@@ -61,6 +72,8 @@ export const MOBAGE_SLOT_LABELS: Record<MobageSlot, string> = {
 
 export const MOBAGE_TAB_ORDER: MobageSlot[] = [
   'character',
+  'head',
+  'face',
   'background',
   'frame',
   'wings',

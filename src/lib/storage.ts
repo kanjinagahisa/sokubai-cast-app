@@ -4,7 +4,7 @@ import { createSeedState } from '../data/seed'
 import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
 import { DEFAULT_SETTINGS, EMPTY_METRICS, sumMetricCounts } from './ranks'
 
-const STORAGE_KEY = 'sokubai-cast-demo-v4'
+const STORAGE_KEY = 'sokubai-cast-demo-v5'
 
 function normalizeMetrics(
   raw: Partial<ProductivityMetrics> | undefined,
@@ -48,6 +48,8 @@ function normalizeEquipped(raw: unknown): EquippedLoadout {
   if (!isV4Loadout(raw)) return base
   return {
     character: raw.character ?? base.character,
+    head: raw.head ?? base.head,
+    face: raw.face ?? base.face,
     background: raw.background ?? base.background,
     frame: raw.frame ?? base.frame,
     wings: raw.wings ?? base.wings,
@@ -86,7 +88,7 @@ export function loadState(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) {
-      // Drop legacy v1–v3 demo state — schema changed for WebP sprite loadouts
+      // v4以前のデモデータは使わない（キャラ20人とアイテムの追加で中身が変わったため）
       return createSeedState()
     }
     const parsed = JSON.parse(raw) as Partial<AppState>
@@ -148,7 +150,7 @@ export function loadState(): AppState {
         : seed.chatMessages,
       activeChatCastId: parsed.activeChatCastId ?? seed.activeChatCastId,
       demoAdminEmail: parsed.demoAdminEmail ?? seed.demoAdminEmail,
-      lastGacha: parsed.lastGacha ?? null,
+      lastGacha: null,
       settingsModalOpen: Boolean(parsed.settingsModalOpen),
       authUser: null,
       authReady: true,

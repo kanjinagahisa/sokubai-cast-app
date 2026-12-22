@@ -4,6 +4,7 @@ import {
   ATTENDANCE_PTS,
   todayKey,
 } from '../../lib/bonuses'
+import { CharaFigure } from '../../components/CharaFigure'
 import { useHomeTheme } from '../../lib/homeTheme'
 import { pointsToRank } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
@@ -33,6 +34,7 @@ export function CastGameHome({
   const [sheet, setSheet] = useState<Sheet>(null)
 
   const theme = useHomeTheme()
+  const { equipped } = currentCast
 
   const rank = pointsToRank(currentCast.points, state.settings.rankThresholds)
   const attended = currentCast.lastAttendanceDate === todayKey()
@@ -50,7 +52,11 @@ export function CastGameHome({
             onClick={() => onOpen('dressup')}
             aria-label="きせかえを開く"
           >
-            <img src={homeAsset('chara')} alt="" />
+            <CharaFigure
+              character={equipped.character}
+              head={equipped.head}
+              face={equipped.face}
+            />
           </button>
         </HomeScene>
 
@@ -61,6 +67,13 @@ export function CastGameHome({
           aria-label={`${currentCast.avatarName}さん 総合ランク${rank} マイページを開く`}
         >
           <img src={homeAsset('name')} alt="" />
+          <CharaFigure
+            character={equipped.character}
+            head={equipped.head}
+            face={equipped.face}
+            crop="face"
+            className="gh-name-face"
+          />
           <span className="gh-name-text">
             <span className="gh-name-rank">総合ランク {rank}</span>
             <span className="gh-name-main">{currentCast.avatarName}</span>

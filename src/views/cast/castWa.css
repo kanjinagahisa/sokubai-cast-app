@@ -402,3 +402,125 @@
   color: #fff3d6;
   text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
 }
+
+/* きせかえ・なかまガチャ */
+.wa-dress {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.wa-meter {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #dcc792;
+}
+.wa-meter span {
+  display: block;
+  height: 100%;
+  background: #9a2119;
+}
+.wa-silhouette {
+  filter: brightness(0) opacity(0.45);
+}
+.wa-gacha-cast {
+  display: flex;
+  justify-content: center;
+  height: 230px;
+  margin: 4px 0 14px;
+}
+.wa-gacha-cast svg {
+  flex: none;
+  width: 150px;
+  height: 100%;
+  margin: 0 -38px;
+  filter: drop-shadow(0 0 6px rgb(0 0 0 / 0.5));
+}
+.wa-gacha-cast svg:nth-child(3) {
+  position: relative;
+  z-index: 1;
+}
+.wa-rates {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin: 12px 0 8px;
+  text-align: center;
+}
+.wa-rates > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-weight: 700;
+}
+.wa-result {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  margin: 0 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: 16px;
+  padding: 16px 12px;
+  overflow: auto;
+  background: radial-gradient(circle, #26386f, #0a1026 75%);
+}
+.wa-result > h2 {
+  color: #f6dc9a;
+  font-size: 26px;
+  font-weight: 800;
+}
+.wa-result-cards {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 660px;
+}
+.wa-result-cards article {
+  flex: 1;
+  min-width: 0;
+  max-width: 210px;
+  padding: 8px;
+  border: 2px solid #c99a45;
+  border-radius: 12px;
+  background: #fbf3e0;
+  color: #2a1a10;
+  text-align: center;
+  animation: wa-card 0.55s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+.wa-result-cards article[data-rarity='SR'] {
+  box-shadow: 0 0 18px #ffd97a;
+}
+.wa-result-cards article[data-rarity='SSR'] {
+  background: linear-gradient(#fff6c8, #ffd2e0);
+  box-shadow: 0 0 34px 6px #ffe9a0;
+}
+.wa-result-cards svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wa-result-cards h3 {
+  font-size: 18px;
+  font-weight: 800;
+}
+.wa-result-note {
+  margin: 2px 0 8px;
+  color: #9a2119;
+  font-size: 12px;
+  font-weight: 800;
+}
+@keyframes wa-card {
+  from {
+    opacity: 0;
+    transform: rotateY(90deg) scale(0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wa-result-cards article {
+    animation: none;
+  }
+}

@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
 import type { EquippedLoadout } from '../types/avatar'
 import { getMobageItem, mobageSrc } from '../data/mobageCatalog'
+import { AccessoryThumb } from './Accessories'
+import { CharaFigure } from './CharaFigure'
 
 type Size = 'xs' | 'sm' | 'md' | 'lg' | 'xl'
 
@@ -152,27 +154,23 @@ export function MobageAvatarStage({
   animate = true,
   showAura = true,
 }: Props) {
-  const character = getMobageItem(loadout.character)
   const background = getMobageItem(loadout.background)
   const frame = getMobageItem(loadout.frame)
   const wings = getMobageItem(loadout.wings)
   const pet = getMobageItem(loadout.pet)
   const mood = getMobageItem(loadout.mood)
 
-  const charSrc = mobageSrc(character?.file)
   const bgSrc = mobageSrc(background?.file)
   const frameSrc = mobageSrc(frame?.file)
   const wingsSrc = mobageSrc(wings?.file)
   const petSrc = mobageSrc(pet?.file)
   const moodFilter = mood?.filter && mood.filter !== 'none' ? mood.filter : undefined
 
+  const isSsr = getMobageItem(loadout.character)?.rarity === 'SSR'
   const hasWings = Boolean(wingsSrc)
   const hasAura =
     showAura &&
-    (hasWings ||
-      loadout.character.includes('royal') ||
-      loadout.character.includes('sovereign') ||
-      loadout.frame.includes('gold'))
+    (hasWings || isSsr || loadout.frame.includes('gold'))
 
   return (
     <div
@@ -212,7 +210,7 @@ export function MobageAvatarStage({
                   : 'radial-gradient(circle, rgba(255,220,140,0.4) 0%, transparent 70%)',
             }}
           />
-          {(loadout.character.includes('royal') || loadout.frame.includes('gold')) && (
+          {(isSsr || loadout.frame.includes('gold')) && (
             <div className="mobage-rays absolute inset-[8%] opacity-50" />
           )}
         </div>
@@ -228,14 +226,13 @@ export function MobageAvatarStage({
       )}
 
       {/* 3. Character */}
-      {charSrc && (
-        <LayerImg
-          src={charSrc}
-          alt={character?.name ?? 'キャラクター'}
-          className={`absolute inset-0 z-[3] h-full w-full object-contain object-bottom ${animate ? 'mobage-breathe' : ''}`}
-          style={moodFilter ? { filter: moodFilter } : undefined}
-        />
-      )}
+      <CharaFigure
+        character={loadout.character}
+        head={loadout.head}
+        face={loadout.face}
+        className={`absolute inset-0 z-[3] h-full w-full ${animate ? 'mobage-breathe' : ''}`}
+        style={moodFilter ? { filter: moodFilter } : undefined}
+      />
 
       {/* 4. Pet */}
       {petSrc && (
@@ -282,6 +279,17 @@ export function MobageItemThumb({
   }
 
   const src = mobageSrc(item.file)
+
+  if (item.slot === 'character') {
+    return <CharaFigure character={item.id} crop="face" className={className} />
+  }
+
+  if (
+    (item.slot === 'head' || item.slot === 'face') &&
+    !item.id.endsWith('_none')
+  ) {
+    return <AccessoryThumb id={item.id} className={className} />
+  }
 
   if (item.slot === 'mood') {
     return (

@@ -33,8 +33,9 @@ import {
   ATTENDANCE_PTS,
   GACHA_COST_1,
   GACHA_COST_3,
+  GACHA_REFUND,
   getLoginRewardForDay,
-  rollGachaPart,
+  rollGachaCharacter,
   todayKey,
 } from '../lib/bonuses'
 import { isFirebaseConfigured } from '../lib/firebase'
@@ -86,7 +87,6 @@ interface AppStoreValue {
   setDemoAdminEmail: (email: string) => void
   setClientPresentationMode: (on: boolean) => void
   setSettingsModalOpen: (open: boolean) => void
-  tryOnPart: (castId: string, partId: string) => void
   equipSaved: (castId: string, equipped: EquippedLoadout) => void
   applyDemoLoadout: (castId: string, demoId: string) => void
   enableFullTryOnMode: (castId: string) => void
@@ -415,22 +415,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setState((s) => ({ ...s, settingsModalOpen: open }))
   }, [])
 
-  const tryOnPart = useCallback((castId: string, partId: string) => {
-    const part = getMobageItem(partId)
-    if (!part) return
-    setState((s) => ({
-      ...s,
-      casts: s.casts.map((cast) => {
-        if (cast.id !== castId) return cast
-        const equipped: EquippedLoadout = {
-          ...cast.equipped,
-          [part.slot]: partId,
-        }
-        return { ...cast, equipped }
-      }),
-    }))
-  }, [])
-
   const equipSaved = useCallback((castId: string, equipped: EquippedLoadout) => {
     setState((s) => ({
       ...s,
@@ -635,38 +619,34 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const runGacha = useCallback((castId: string, pulls: 1 | 3) => {
     let result = { ok: false, message: 'ガチャに失敗しました' }
     const cost = pulls === 1 ? GACHA_COST_1 : GACHA_COST_3
+    const won = Array.from({ length: pulls }, () => rollGachaCharacter())
     applyNow((s) => {
       const cast = s.casts.find((c) => c.id === castId)
       if (!cast) return s
-      if (cast.points < cost) {
-        result = { ok: false, message: '実績Ptが足りません' }
+      if (cast.coins < cost) {
+        result = { ok: false, message: 'コインが足りません' }
         return s
       }
-      const won: string[] = []
-      for (let i = 0; i < pulls; i++) {
-        won.push(rollGachaPart(true).id)
-      }
       let unlocked = [...cast.unlockedPartIds]
-      for (const id of won) unlocked = unlockPartIds(unlocked, id)
-      const lastPart = getMobageItem(won[won.length - 1])
-      result = {
-        ok: true,
-        message: `${pulls}連ガチャ成功！`,
-      }
+      const results = won.map((item) => {
+        const isNew = !unlocked.includes(item.id)
+        unlocked = unlockPartIds(unlocked, item.id)
+        return { id: item.id, refund: isNew ? 0 : GACHA_REFUND[item.rarity] }
+      })
+      const refund = results.reduce((sum, r) => sum + r.refund, 0)
+      result = { ok: true, message: `${pulls}回ガチャを引きました` }
       return {
         ...s,
-        lastGacha: { partIds: won, at: new Date().toISOString() },
-        casts: s.casts.map((c) => {
-          if (c.id !== castId) return c
-          const equipped: EquippedLoadout = { ...c.equipped }
-          if (lastPart) equipped[lastPart.slot] = lastPart.id
-          return {
-            ...c,
-            points: Math.round((c.points - cost) * 10) / 10,
-            unlockedPartIds: unlocked,
-            equipped,
-          }
-        }),
+        lastGacha: { results, at: new Date().toISOString() },
+        casts: s.casts.map((c) =>
+          c.id === castId
+            ? {
+                ...c,
+                coins: c.coins - cost + refund,
+                unlockedPartIds: unlocked,
+              }
+            : c,
+        ),
       }
     })
     return result
@@ -1118,7 +1098,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setDemoAdminEmail,
     setClientPresentationMode,
     setSettingsModalOpen,
-    tryOnPart,
     equipSaved,
     applyDemoLoadout,
     enableFullTryOnMode,

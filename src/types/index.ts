@@ -169,7 +169,8 @@ export interface AppSettings {
 }
 
 export interface GachaReveal {
-  partIds: string[]
+  /** refund: かぶりで戻ったコイン。新しく出会ったキャラは 0 */
+  results: { id: string; refund: number }[]
   at: string
 }
 

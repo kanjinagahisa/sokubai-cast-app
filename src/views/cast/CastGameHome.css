@@ -73,6 +73,15 @@
   top: calc(2 * var(--u));
   width: calc(336 * var(--u));
 }
+.gh-name-face {
+  position: absolute;
+  left: 2.8%;
+  top: 6.8%;
+  width: 36.8%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe3ec, #f3a5bd);
+}
 .gh-name-text {
   position: absolute;
   left: 43%;
@@ -157,9 +166,15 @@
   width: calc(70 * var(--u));
 }
 .gh-chara {
-  left: calc(140 * var(--u));
-  top: calc(95 * var(--u));
-  width: calc(380 * var(--u));
+  left: calc(128 * var(--u));
+  top: 0;
+  width: calc(480 * var(--u));
+}
+.gh .gh-chara svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
 }
 .gh .gh-chara:active {
   transform: none;
@@ -215,7 +230,7 @@
 /* 夜の背景では、キャラだけ昼間の明るさで浮かないように少し落とす */
 .gh:is([data-theme='christmas'], [data-theme='halloween'], [data-theme='summer'])
   .gh-chara
-  img {
+  svg {
   filter: brightness(0.9) saturate(0.95);
 }
 
@@ -290,13 +305,13 @@
     min-height: 0;
     margin-top: calc(74 * var(--p));
   }
-  .gh .gh-chara img {
+  .gh .gh-chara svg {
     position: absolute;
-    left: 0;
-    top: 0;
-    height: calc(100% + 80 * var(--p));
-    object-fit: contain;
-    object-position: 38% 0;
+    left: 50%;
+    bottom: calc(-80 * var(--p));
+    width: auto;
+    height: calc(118% + 80 * var(--p));
+    transform: translateX(-54%);
   }
   .gh-main,
   .gh-nav {

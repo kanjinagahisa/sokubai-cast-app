@@ -1,5 +1,5 @@
 import { MOBAGE_ITEMS } from '../data/mobageCatalog'
-import type { MobageItem } from '../types/avatar'
+import type { MobageItem, PartRarity } from '../types/avatar'
 
 export interface LoginDayReward {
   day: number
@@ -12,7 +12,7 @@ const LOGIN_COINS = [100, 150, 200, 250, 300, 400, 500] as const
 
 function loginBonusPart(day: number): MobageItem | null {
   if (day === 3) {
-    return MOBAGE_ITEMS.find((p) => p.id === 'char_f_idol') ?? null
+    return MOBAGE_ITEMS.find((p) => p.id === 'head_neko') ?? null
   }
   if (day === 7) {
     return MOBAGE_ITEMS.find((p) => p.id === 'extra_wings_angel') ?? null
@@ -58,8 +58,8 @@ export const ATTENDANCE_MILESTONES: {
   },
   {
     count: 10,
-    partId: 'char_f_royal',
-    label: '10回出勤: ロイヤルプリンセス',
+    partId: 'head_crown',
+    label: '10回出勤: 金のかんむり',
   },
 ]
 
@@ -70,29 +70,39 @@ export function todayKey(d = new Date()): string {
   return `${y}-${m}-${day}`
 }
 
-export const GACHA_COST_1 = 80
-export const GACHA_COST_3 = 200
+/** キャラガチャ。実績Ptは総合ランクに使うので、減らないようにコインで回す */
+export const GACHA_COST_1 = 150
+export const GACHA_COST_3 = 400
 
-/** Gacha pool: purchasable / unlockable sprites (exclude pure none/mood-only starters) */
-export function rollGachaPart(preferLuxury = true): MobageItem {
-  const pool = MOBAGE_ITEMS.filter((p) => {
-    if (p.id.endsWith('_none') || p.id === 'fx_none' || p.id === 'mood_original') {
-      return false
+/** 出る確率（%）。画面にも同じ数字を出す */
+export const GACHA_RATES: Record<PartRarity, number> = {
+  SSR: 4,
+  SR: 14,
+  R: 32,
+  N: 50,
+}
+
+/** 持っているキャラが出たときに戻るコイン */
+export const GACHA_REFUND: Record<PartRarity, number> = {
+  SSR: 150,
+  SR: 100,
+  R: 60,
+  N: 30,
+}
+
+/** 1回分を引く。先にレア度を決めて、その中から同じ確率で1人選ぶ */
+export function rollGachaCharacter(): MobageItem {
+  let r = Math.random() * 100
+  let rarity: PartRarity = 'N'
+  for (const key of ['SSR', 'SR', 'R', 'N'] as const) {
+    r -= GACHA_RATES[key]
+    if (r < 0) {
+      rarity = key
+      break
     }
-    if (preferLuxury) return p.rarity === 'SR' || p.rarity === 'SSR'
-    return p.rarity === 'N' || p.rarity === 'R' || p.rarity === 'SR'
-  })
-  const weights = pool.map((p) => {
-    if (p.rarity === 'SSR') return 1
-    if (p.rarity === 'SR') return 4
-    if (p.rarity === 'R') return 12
-    return 30
-  })
-  const total = weights.reduce((a, b) => a + b, 0)
-  let r = Math.random() * total
-  for (let i = 0; i < pool.length; i++) {
-    r -= weights[i]
-    if (r <= 0) return pool[i]
   }
-  return pool[pool.length - 1]
+  const pool = MOBAGE_ITEMS.filter(
+    (i) => i.slot === 'character' && i.rarity === rarity,
+  )
+  return pool[Math.floor(Math.random() * pool.length)]
 }
