@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Volume2, VolumeX } from 'lucide-react'
 import { CharaFigure } from '../../components/CharaFigure'
 import { getCharacter } from '../../data/castCharacters'
-import { mobageSrc, getMobageItem, rarityBadgeClass } from '../../data/mobageCatalog'
+import { getMobageItem, mobageSrc } from '../../data/mobageCatalog'
 import type { GachaReveal } from '../../types'
 import type { PartRarity } from '../../types/avatar'
 import {
@@ -17,85 +17,102 @@ import './GachaShow.css'
 const FIRST_BALL_MS = 1500
 const BALL_GAP_MS = 750
 const AFTER_BALL_MS = 1100
-const NOREN_MS = 450
+const NOREN_MS = 750
 
 const rarityOf = (id: string): PartRarity => getMobageItem(id)?.rarity ?? 'N'
 
-/** 福引のガラポン。玉の色がレア度（白 N・青 R・金 SR・虹 SSR） */
-function LotteryDrum({
+const art = (name: string) => mobageSrc(`assets/gacha/${name}.webp`) ?? undefined
+
+// 福引の絵（1080×2340）の上での位置
+const DRUM = { x: 497, y: 1025, squash: 0.838 }
+const TRAY = [
+  { x: 350, y: 1535 },
+  { x: 440, y: 1546 },
+  { x: 537, y: 1557 },
+]
+
+/** 福引の場面。正面の板が回り、玉が受け皿に落ちる。玉の色がレア度（白 N・青 R・金 SR・虹 SSR） */
+function LotteryScene({
   rarities,
   spinMs,
 }: {
   rarities: PartRarity[]
   spinMs: number
 }) {
-  const corners = Array.from({ length: 8 }, (_, i) => {
-    const angle = ((i + 0.5) * Math.PI) / 4
-    return [200 + 118 * Math.cos(angle), 160 + 118 * Math.sin(angle)]
-  })
+  const spots = rarities.length === 1 ? [TRAY[1]] : TRAY
   return (
-    <svg viewBox="0 0 400 420" className="gs-drum" aria-hidden>
+    <svg
+      viewBox="0 0 1080 2340"
+      preserveAspectRatio="xMidYMid slice"
+      className="gs-scene"
+      aria-hidden
+    >
       <defs>
-        <linearGradient id="gs-rainbow" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ff5d7a" />
-          <stop offset="0.35" stopColor="#ffd84a" />
-          <stop offset="0.65" stopColor="#4ade9a" />
-          <stop offset="1" stopColor="#6a8dff" />
-        </linearGradient>
+        {/* 受け皿の手前のふちより上だけ見せて、玉が皿に入ったように見せる */}
+        <clipPath id="gs-tray">
+          <path d="M0 0H1080V1660L660 1585L552 1601L228 1551L0 1551Z" />
+        </clipPath>
       </defs>
-      <path d="M110 372 172 160h16L140 372ZM290 372 228 160h-16l48 212Z" fill="#7a2018" stroke="#3a0e0a" strokeWidth={4} />
-      <rect x={62} y={366} width={276} height={24} rx={6} fill="#b3202a" stroke="#3a0e0a" strokeWidth={4} />
-      <g
-        className="gs-drum-body"
-        style={
-          {
-            '--turns': `${Math.round(spinMs / 620) * 360}deg`,
-            animationDuration: `${spinMs}ms`,
-          } as CSSProperties
-        }
-      >
-        <polygon points={corners.map((c) => c.join(',')).join(' ')} fill="#d99a4e" stroke="#4a2a12" strokeWidth={6} strokeLinejoin="round" />
-        {corners.map(([x, y], i) => (
-          <line key={i} x1={200} y1={160} x2={x} y2={y} stroke="#a86a2c" strokeWidth={4} />
-        ))}
-        <polygon
-          points={corners
-            .map(([x, y]) => `${200 + (x - 200) * 0.72},${160 + (y - 160) * 0.72}`)
-            .join(' ')}
-          fill="#f3cd8b"
-          stroke="#4a2a12"
-          strokeWidth={4}
-        />
-        <text x={200} y={136} textAnchor="middle" className="gs-drum-text">
-          福引
-        </text>
-        <path d="M200 160V224" stroke="#4a2a12" strokeWidth={14} strokeLinecap="round" />
-        <circle cx={200} cy={228} r={15} fill="#b3202a" stroke="#3a0e0a" strokeWidth={4} />
-        <circle cx={200} cy={160} r={17} fill="#c99a45" stroke="#4a2a12" strokeWidth={4} />
-      </g>
-      {rarities.map((r, i) => (
+      <image href={art('fukubiki')} width={1080} height={2340} />
+      {/* 正面は横に少しつぶれた八角形なので、正八角形に直した向きで回す */}
+      <g transform={`translate(${DRUM.x} ${DRUM.y}) scale(${DRUM.squash} 1)`}>
         <g
-          key={i}
-          className="gs-ball"
-          style={{ animationDelay: `${FIRST_BALL_MS + i * BALL_GAP_MS}ms` }}
+          className="gs-drum"
+          style={
+            {
+              '--turns': `${Math.max(2, Math.round(spinMs / 520)) * 360}deg`,
+              animationDuration: `${spinMs}ms`,
+            } as CSSProperties
+          }
         >
-          <g transform={`translate(${200 + (i - (rarities.length - 1) / 2) * 62} 350)`}>
-            {r === 'SSR' && <circle r={30} fill="#fff3b0" opacity={0.75} className="gs-ball-glow" />}
-            <circle
-              r={17}
-              fill={{ N: '#fff', R: '#3f7fe0', SR: '#f2b824', SSR: 'url(#gs-rainbow)' }[r]}
-              stroke="#4a2a12"
-              strokeWidth={3}
-            />
-            <circle cx={-6} cy={-6} r={5} fill="#fff" opacity={0.85} />
-          </g>
+          <image
+            href={art('drum')}
+            x={-237 / DRUM.squash}
+            y={-280}
+            width={474 / DRUM.squash}
+            height={560}
+            preserveAspectRatio="none"
+          />
         </g>
-      ))}
-      <path d="M100 352h200l-14 44H114Z" fill="#e9c98d" stroke="#4a2a12" strokeWidth={5} strokeLinejoin="round" />
-      <text x={200} y={382} textAnchor="middle" className="gs-tray-text">
-        ソクバイ！
-      </text>
+      </g>
+      <g clipPath="url(#gs-tray)">
+        {rarities.map((r, i) => (
+          <g key={i} transform={`translate(${spots[i].x} ${spots[i].y})`}>
+            <g
+              className="gs-ball"
+              style={{ animationDelay: `${FIRST_BALL_MS + i * BALL_GAP_MS}ms` }}
+            >
+              {r === 'SSR' && <circle r={95} className="gs-ball-glow" />}
+              <image
+                href={art(`ball_${r.toLowerCase()}`)}
+                x={-46}
+                y={-46}
+                width={92}
+                height={92}
+              />
+            </g>
+          </g>
+        ))}
+      </g>
     </svg>
+  )
+}
+
+/** 舞い落ちる桜。SSRは金色の紙吹雪もまざる */
+function Petals({ gold }: { gold: boolean }) {
+  return (
+    <div className="gs-petals" data-gold={gold} aria-hidden>
+      {Array.from({ length: gold ? 30 : 14 }, (_, i) => (
+        <i
+          key={i}
+          style={{
+            left: `${(i * 37) % 100}%`,
+            animationDelay: `${-((i * 7) % 23) / 4}s`,
+            animationDuration: `${4 + (i % 5) * 0.7}s`,
+          }}
+        />
+      ))}
+    </div>
   )
 }
 
@@ -123,6 +140,10 @@ export function GachaShow({
     for (const { id } of results) {
       const src = mobageSrc(getMobageItem(id)?.file)
       if (src) new Image().src = src
+      new Image().src = art(`bg_${rarityOf(id).toLowerCase()}`) ?? ''
+    }
+    for (const name of ['noren', 'stamp_new', 'stamp_ssr', 'stamp_again']) {
+      new Image().src = art(name) ?? ''
     }
   }, [results])
 
@@ -143,7 +164,7 @@ export function GachaShow({
         playSound('drum')
         if (rarityOf(results[index].id) === 'SSR') playSound('bell')
       })
-      after(NOREN_MS + 850, () => playSound('stamp'))
+      after(NOREN_MS + 900, () => playSound('stamp'))
     }
     return () => {
       stopRattle()
@@ -171,58 +192,55 @@ export function GachaShow({
       data-lucky={!current && lucky}
       onClick={next}
     >
-      <div className="gs-curtain" aria-hidden />
-      <div className="gs-banner gs-banner-l" aria-hidden>
-        いらっしゃい！
-      </div>
-      <div className="gs-banner gs-banner-r" aria-hidden>
-        大売出し！
-      </div>
-
       {!current && (
-        <div className="gs-spin">
-          <h2>ソクバイ大抽選会</h2>
-          <LotteryDrum rarities={rarities} spinMs={lastBallMs} />
-          <p>{lucky ? '大当たりの予感…！' : 'さあ、だれが来るかな？'}</p>
+        <div className="gs-spin" key="spin">
+          <img className="gs-blur" src={art('fukubiki')} alt="" />
+          <div className="gs-stage">
+            <LotteryScene rarities={rarities} spinMs={lastBallMs} />
+            <h2 className="sr-only">ソクバイ大抽選会</h2>
+            <p className="gs-gold">
+              {lucky ? '大当たりの予感…！' : 'さあ、だれが来るかな？'}
+            </p>
+          </div>
+          <Petals gold={false} />
         </div>
       )}
 
       {current && chara && (
         <div className="gs-reveal" key={index}>
-          <div className="gs-rays" aria-hidden />
+          <img
+            className="gs-bg"
+            src={art(`bg_${chara.rarity.toLowerCase()}`)}
+            alt=""
+          />
+          <Petals gold={chara.rarity === 'SSR'} />
           <CharaFigure character={current.id} className="gs-chara" />
-          {chara.rarity === 'SSR' && (
-            <div className="gs-confetti" aria-hidden>
-              {Array.from({ length: 28 }, (_, i) => (
-                <i
-                  key={i}
-                  style={{
-                    left: `${(i * 37) % 100}%`,
-                    animationDelay: `${0.5 + ((i * 7) % 12) / 10}s`,
-                  }}
-                />
-              ))}
-            </div>
-          )}
           <p className="gs-shout">
             {current.refund ? 'また来ちゃいました！' : 'いらっしゃいませ！'}
           </p>
           <div className="gs-plate">
-            <span
-              className={`rounded-full px-3 py-0.5 text-sm font-black ${rarityBadgeClass(chara.rarity)}`}
-            >
+            <span className="gs-rarity" data-rarity={chara.rarity}>
               {chara.rarity}
             </span>
             <p>{chara.title}</p>
             <h2>{chara.name}</h2>
           </div>
-          <div className="gs-stamp" data-again={current.refund > 0}>
-            {current.refund ? '再会' : 'ご成約'}
-          </div>
+          <img
+            className="gs-stamp"
+            src={art(
+              current.refund
+                ? 'stamp_again'
+                : chara.rarity === 'SSR'
+                  ? 'stamp_ssr'
+                  : 'stamp_new',
+            )}
+            alt={current.refund ? '再会' : 'ご成約'}
+          />
           <div className="gs-noren" aria-hidden>
-            <span>ソク</span>
-            <span>バイ</span>
+            <img src={art('noren')} alt="" />
+            <img src={art('noren')} alt="" />
           </div>
+          <div className="gs-flash" aria-hidden />
         </div>
       )}
 

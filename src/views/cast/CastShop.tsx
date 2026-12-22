@@ -7,6 +7,7 @@ import {
   getMobageItem,
   itemsBySlot,
   MOBAGE_ITEMS,
+  mobageSrc,
   rarityBadgeClass,
 } from '../../data/mobageCatalog'
 import {
@@ -191,7 +192,15 @@ export function CastShop() {
         />
       )}
       {state.lastGacha && state.lastGacha.at === watchedAt && (
-        <div className="wa-result" role="dialog" aria-modal="true" aria-label="ガチャの結果">
+        <div
+          className="wa-result"
+          style={{
+            backgroundImage: `url(${mobageSrc('assets/gacha/bg_result.webp')})`,
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="ガチャの結果"
+        >
           <h2 className="font-display">ガチャの結果</h2>
           <div className="wa-result-cards">
             {state.lastGacha.results.map(({ id, refund }, i) => {
@@ -203,9 +212,7 @@ export function CastShop() {
                   data-rarity={item.rarity}
                   style={{ animationDelay: `${0.15 + i * 0.35}s` }}
                 >
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-black ${rarityBadgeClass(item.rarity)}`}
-                  >
+                  <span className="gs-rarity" data-rarity={item.rarity}>
                     {item.rarity}
                   </span>
                   <CharaFigure character={id} />
@@ -217,7 +224,7 @@ export function CastShop() {
                   <button
                     type="button"
                     onClick={() => showOnHome(id)}
-                    className="btn-cast-primary w-full !px-1 !text-xs"
+                    className="btn-cast-primary w-full !px-0"
                   >
                     ホームに出す
                   </button>
