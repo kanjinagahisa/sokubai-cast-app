@@ -1,0 +1,392 @@
+/* ゲーム風ホーム。横向きは 1280x720 の元絵どおり、縦向きは同じ部品を縦に積む */
+.gh {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #1a1420;
+  user-select: none;
+}
+.gh button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.gh-stage button:hover {
+  filter: brightness(1.08);
+}
+.gh-stage button:active {
+  transform: scale(0.96);
+}
+.gh button:focus-visible {
+  outline: 3px solid #ffe08a;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.gh img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+  -webkit-user-drag: none;
+}
+.gh .gh-backdrop {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(18px) brightness(0.8);
+  transform: scale(1.1);
+}
+
+/* --u は元絵の 1px にあたる長さ */
+.gh-stage {
+  --u: min(100vw / 1280, 100dvh / 720);
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(1280 * var(--u));
+  height: calc(720 * var(--u));
+  transform: translate(-50%, -50%);
+  overflow: hidden;
+}
+.gh .gh-bg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+}
+.gh-name,
+.gh-coin,
+.gh-point,
+.gh-gear,
+.gh-lanterns,
+.gh-chara,
+.gh-main,
+.gh-nav {
+  position: absolute;
+}
+.gh-name {
+  left: calc(10 * var(--u));
+  top: calc(2 * var(--u));
+  width: calc(336 * var(--u));
+}
+.gh-name-text {
+  position: absolute;
+  left: 43%;
+  top: 20%;
+  width: 40%;
+  height: 62%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+  white-space: nowrap;
+}
+.gh-name-rank {
+  font-size: calc(17 * var(--u));
+  line-height: 1.1;
+  font-weight: 700;
+  color: #f0d48c;
+}
+.gh-name-main {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: 'Shippori Mincho', 'Noto Sans JP', serif;
+  font-size: calc(29 * var(--u));
+  line-height: 1.25;
+  font-weight: 800;
+}
+.gh-stars {
+  display: flex;
+  min-height: calc(20 * var(--u));
+}
+.gh .gh-stars img {
+  width: calc(20 * var(--u));
+}
+.gh-coin {
+  left: calc(442 * var(--u));
+  top: calc(14 * var(--u));
+  width: calc(242 * var(--u));
+}
+.gh-point {
+  left: calc(690 * var(--u));
+  top: calc(8 * var(--u));
+  width: calc(222 * var(--u));
+}
+.gh-coin span,
+.gh-point span {
+  position: absolute;
+  right: 26%;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #fff;
+  font-weight: 700;
+  font-size: calc(28 * var(--u));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.gh-lanterns {
+  left: calc(928 * var(--u));
+  top: 0;
+  display: flex;
+  gap: calc(8.5 * var(--u));
+}
+.gh-lanterns button {
+  position: relative;
+  width: calc(78 * var(--u));
+  transform-origin: top center;
+}
+.gh-lanterns b {
+  position: absolute;
+  right: 4%;
+  top: 14%;
+  width: 20%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ff3b3b;
+  border: 2px solid #fff;
+}
+.gh-gear {
+  left: calc(1197 * var(--u));
+  top: calc(13 * var(--u));
+  width: calc(70 * var(--u));
+}
+.gh-chara {
+  left: calc(140 * var(--u));
+  top: calc(95 * var(--u));
+  width: calc(380 * var(--u));
+}
+.gh .gh-chara:active {
+  transform: none;
+}
+.gh-main {
+  left: calc(628 * var(--u));
+  top: calc(113 * var(--u));
+  width: calc(604 * var(--u));
+  display: flex;
+  flex-direction: column;
+  gap: calc(11.5 * var(--u));
+}
+.gh-main button {
+  position: relative;
+  display: block;
+  width: 100%;
+  filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.35));
+}
+.gh-main em {
+  position: absolute;
+  right: 7%;
+  top: -4%;
+  padding: 0.25em 0.9em;
+  border-radius: 99px;
+  border: 1px solid #f0d48c;
+  background: #14532d;
+  color: #fff;
+  font-style: normal;
+  font-weight: 800;
+  font-size: max(11px, calc(17 * var(--u)));
+}
+.gh-nav {
+  left: calc(444 * var(--u));
+  top: calc(593 * var(--u));
+  display: flex;
+  gap: calc(19 * var(--u));
+}
+.gh-nav button {
+  width: calc(116 * var(--u));
+}
+
+/* 花びら */
+.gh-petals {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gh-petals i {
+  position: absolute;
+  top: -4%;
+  left: calc(var(--n) * 11%);
+  width: 12px;
+  height: 9px;
+  border-radius: 80% 0 80% 0;
+  background: #ffc4d6;
+  animation: gh-fall 13s linear infinite;
+  animation-delay: calc(var(--n) * -3.7s);
+}
+.gh-petals i:nth-child(1) { --n: 1; }
+.gh-petals i:nth-child(2) { --n: 2; }
+.gh-petals i:nth-child(3) { --n: 3; }
+.gh-petals i:nth-child(4) { --n: 4; }
+.gh-petals i:nth-child(5) { --n: 5; }
+.gh-petals i:nth-child(6) { --n: 6; }
+.gh-petals i:nth-child(7) { --n: 7; }
+.gh-petals i:nth-child(8) { --n: 8; }
+.gh-petals i:nth-child(9) { --n: 9; }
+@keyframes gh-fall {
+  to {
+    transform: translate(-90px, 110dvh) rotate(400deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-petals {
+    display: none;
+  }
+}
+
+/* 縦向き */
+@media (max-aspect-ratio: 1/1) {
+  .gh-stage {
+      /* 幅 390・高さ 660 が入る大きさを基準にする */
+    --p: min(100vw / 390, 100dvh / 660);
+    --u: calc(var(--p) * 0.55);
+    width: 100vw;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: center;
+    padding-bottom: max(calc(8 * var(--p)), env(safe-area-inset-bottom));
+  }
+  .gh .gh-bg {
+    object-position: 30.6% 50%;
+  }
+  .gh-name {
+    left: calc(6 * var(--p));
+    top: calc(6 * var(--p));
+    width: calc(196 * var(--p));
+    z-index: 2;
+  }
+  .gh-name-rank {
+    font-size: calc(10.5 * var(--p));
+  }
+  .gh-coin,
+  .gh-point {
+    left: auto;
+    width: calc(126 * var(--p));
+    z-index: 2;
+  }
+  .gh-coin {
+    right: calc(50 * var(--p));
+    top: calc(8 * var(--p));
+  }
+  .gh-point {
+    right: calc(50 * var(--p));
+    top: calc(44 * var(--p));
+  }
+  .gh-coin span,
+  .gh-point span {
+    font-size: calc(14.5 * var(--p));
+  }
+  .gh-gear {
+    left: auto;
+    right: calc(5 * var(--p));
+    top: calc(8 * var(--p));
+    width: calc(42 * var(--p));
+    z-index: 2;
+  }
+  .gh-lanterns {
+    left: auto;
+    right: calc(8 * var(--p));
+    top: calc(88 * var(--p));
+    flex-direction: column;
+    gap: calc(4 * var(--p));
+    z-index: 2;
+  }
+  .gh-lanterns button {
+    width: calc(56 * var(--p));
+  }
+  .gh-chara {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    margin-top: calc(74 * var(--p));
+  }
+  .gh .gh-chara img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: calc(100% + 80 * var(--p));
+    object-fit: contain;
+    object-position: 38% 0;
+  }
+  .gh-main,
+  .gh-nav {
+    position: relative;
+    left: auto;
+    top: auto;
+    flex: none;
+  }
+  .gh-main {
+    width: calc(352 * var(--p));
+    gap: calc(4 * var(--p));
+  }
+  .gh-nav {
+    margin-top: calc(6 * var(--p));
+    gap: calc(4 * var(--p));
+  }
+  .gh-nav button {
+    width: calc(59 * var(--p));
+  }
+}
+
+/* お知らせ・出勤のまど */
+.gh-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(8 10 28 / 0.6);
+}
+.gh-sheet > div {
+  width: min(100%, 360px);
+  max-height: 100%;
+  overflow: auto;
+  padding: 20px;
+  border: 3px solid #c99a45;
+  border-radius: 14px;
+  background: #fbf3e0;
+  color: #2a1a10;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.gh-sheet h2 {
+  margin-bottom: 8px;
+  font-family: 'Shippori Mincho', serif;
+  font-size: 22px;
+  font-weight: 800;
+}
+.gh-sheet li {
+  padding: 8px 0;
+  border-top: 1px solid #e2cf9f;
+}
+.gh .gh-sheet-primary,
+.gh .gh-sheet-close {
+  width: 100%;
+  min-height: 46px;
+  margin-top: 14px;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 15px;
+}
+.gh .gh-sheet-primary {
+  background: #9a2119;
+  border: 2px solid #c99a45;
+  color: #fff;
+}
+.gh .gh-sheet-close {
+  background: #17244d;
+  color: #fff;
+}
+.gh .gh-sheet-primary + .gh-sheet-close {
+  margin-top: 8px;
+}

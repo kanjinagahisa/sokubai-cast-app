@@ -100,6 +100,7 @@ export function loadState(): AppState {
       parsed.castTab === 'dressup' ||
       parsed.castTab === 'shop' ||
       parsed.castTab === 'home' ||
+      parsed.castTab === 'mypage' ||
       parsed.castTab === 'ranking' ||
       parsed.castTab === 'reports' ||
       parsed.castTab === 'community'

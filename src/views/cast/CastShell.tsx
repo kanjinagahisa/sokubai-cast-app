@@ -1,15 +1,8 @@
-import {
-  Home,
-  Trophy,
-  ClipboardList,
-  MessagesSquare,
-  Shirt,
-  Sparkles,
-} from 'lucide-react'
 import { useState } from 'react'
 import { ChatPanel } from '../../components/ChatPanel'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab } from '../../types'
+import { CastGameHome } from './CastGameHome'
 import { CastHome } from './CastHome'
 import { CastDressUp } from './CastDressUp'
 import { CastShop } from './CastShop'
@@ -17,18 +10,15 @@ import { CastRankings } from './CastRankings'
 import { CastReports } from './CastReports'
 import { CastCommunity } from './CastCommunity'
 import { CastJobs } from './CastJobs'
+import { CAST_NAV, homeAsset, type CommunityPane } from './castNav'
 
-const tabs: { id: CastTab; label: string; icon: typeof Home }[] = [
-  { id: 'home', label: 'マイページ', icon: Home },
-  { id: 'dressup', label: 'きせかえ', icon: Shirt },
-  { id: 'shop', label: 'ショップ', icon: Sparkles },
-  { id: 'ranking', label: 'ランキング', icon: Trophy },
-  { id: 'reports', label: 'レポート', icon: ClipboardList },
-  { id: 'community', label: 'コミュ', icon: MessagesSquare },
-]
-
-function CommunityHub() {
-  const [pane, setPane] = useState<'board' | 'jobs' | 'chat'>('board')
+function CommunityHub({
+  pane,
+  setPane,
+}: {
+  pane: CommunityPane
+  setPane: (pane: CommunityPane) => void
+}) {
   return (
     <div className="space-y-4 pb-4">
       <div className="flex gap-2">
@@ -64,42 +54,42 @@ function CommunityHub() {
 
 export function CastShell() {
   const { state, setCastTab } = useAppStore()
+  const [communityPane, setCommunityPane] = useState<CommunityPane>('board')
+
+  function open(tab: CastTab, pane: CommunityPane = 'board') {
+    setCommunityPane(pane)
+    setCastTab(tab)
+    window.scrollTo(0, 0)
+  }
+
+  if (state.castTab === 'home') return <CastGameHome onOpen={open} />
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-57px)] max-w-lg flex-col px-3 pb-28 pt-3 sm:px-5">
       <div className="flex-1">
-        {state.castTab === 'home' && <CastHome />}
+        {state.castTab === 'mypage' && <CastHome />}
         {state.castTab === 'dressup' && <CastDressUp />}
         {state.castTab === 'shop' && <CastShop />}
         {state.castTab === 'ranking' && <CastRankings />}
         {state.castTab === 'reports' && <CastReports />}
-        {state.castTab === 'community' && <CommunityHub />}
+        {state.castTab === 'community' && (
+          <CommunityHub pane={communityPane} setPane={setCommunityPane} />
+        )}
       </div>
 
-      <nav className="jewel-dock fixed bottom-0 left-0 right-0 z-30">
-        <div className="mx-auto grid max-w-lg grid-cols-6 px-1 py-1.5">
-          {tabs.map((tab) => {
-            const Icon = tab.icon
-            const active = state.castTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCastTab(tab.id)}
-                className={`flex flex-col items-center gap-0.5 rounded-[14px] px-1 py-2 text-[9px] font-extrabold transition ${
-                  active
-                    ? 'jewel-dock-active'
-                    : 'text-white/80 hover:text-white'
-                }`}
-              >
-                <Icon
-                  className={`${active ? 'animate-[pop_0.35s_ease]' : ''}`}
-                  style={{ width: 18, height: 18 }}
-                />
-                {tab.label}
-              </button>
-            )
-          })}
+      <nav className="game-dock fixed bottom-0 left-0 right-0 z-30">
+        <div className="mx-auto grid max-w-lg grid-cols-6 gap-1 px-2 py-1.5">
+          {CAST_NAV.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => open(tab.id)}
+              aria-current={state.castTab === tab.id ? 'page' : undefined}
+              className="game-dock-item"
+            >
+              <img src={homeAsset(tab.image)} alt={tab.label} />
+            </button>
+          ))}
         </div>
       </nav>
     </div>

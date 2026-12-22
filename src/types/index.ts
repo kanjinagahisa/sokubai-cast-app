@@ -15,6 +15,7 @@ export type ReportStatus = 'pending' | 'approved' | 'rejected'
 export type AppRole = 'cast' | 'admin' | 'login'
 export type CastTab =
   | 'home'
+  | 'mypage'
   | 'dressup'
   | 'shop'
   | 'ranking'
