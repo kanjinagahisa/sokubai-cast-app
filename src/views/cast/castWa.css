@@ -1,0 +1,404 @@
+/* キャスト画面（ホーム以外）の和風デザイン。.app-shell-cast の中だけに効く */
+.app-shell-cast {
+  --wa-paper: #fbf4e2;
+  --wa-paper-deep: #f2e6c8;
+  --wa-ink: #2a1a10;
+  --wa-sub: #6b563c;
+  --wa-gold: #c99a45;
+  --wa-navy: #17244d;
+  --wa-red: #9a2119;
+  --font-display: 'Shippori Mincho', 'Noto Sans JP', serif;
+  --color-cast-text: var(--wa-ink);
+  --color-cast-muted: var(--wa-sub);
+  --color-cast-bg: var(--wa-paper-deep);
+  --color-cast-surface-alt: #f8e8c4;
+  --color-cast-border: #d9c391;
+  --color-cast-primary: #b8321f;
+  --color-cast-primary-dark: #9a2119;
+  --color-cast-secondary: #1f5a45;
+  background: var(--wa-navy);
+}
+.app-shell-cast::before {
+  content: none;
+}
+.wa-page {
+  position: relative;
+}
+.wa-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-position: 30.6% 50%;
+  background-size: cover;
+}
+.wa-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(16 18 44 / 0.42);
+}
+
+/* 紙 */
+.wa-paper,
+.app-shell-cast .jewel-card {
+  border: 1.5px solid var(--wa-gold);
+  border-radius: 10px;
+  background: var(--wa-paper);
+  color: var(--wa-ink);
+  box-shadow: 0 0 0 3px var(--wa-paper), 0 0 0 4px rgb(140 96 30 / 0.55),
+    0 6px 14px rgb(10 8 24 / 0.35);
+}
+.wa-paper {
+  margin-inline: 4px;
+}
+.wa-paper.w-full {
+  width: calc(100% - 8px);
+}
+.app-shell-cast .wa-paper-me {
+  background: #fbe3b4;
+}
+.app-shell-cast .bg-white {
+  background-color: var(--wa-paper);
+}
+.app-shell-cast :is(.bg-slate-50, .bg-slate-100) {
+  background-color: var(--wa-paper-deep);
+}
+.app-shell-cast :is(.text-slate-900, .text-slate-800, .text-slate-700) {
+  color: var(--wa-ink);
+}
+.app-shell-cast :is(.text-slate-600, .text-slate-500, .text-slate-400) {
+  color: var(--wa-sub);
+}
+.app-shell-cast .border-slate-100 {
+  border-color: #e2cf9f;
+}
+
+/* 題字の額と見出し */
+.wa-title,
+.wa-bar,
+.app-shell-cast .chat-head {
+  background-color: var(--wa-navy);
+  background-image: radial-gradient(
+    circle at 50% 100%,
+    transparent 34%,
+    rgb(214 170 90 / 0.16) 35% 41%,
+    transparent 42% 55%,
+    rgb(214 170 90 / 0.16) 56% 62%,
+    transparent 63%
+  );
+  background-size: 28px 14px;
+  color: #fff3d6;
+}
+.wa-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-inline: 4px;
+  padding: 12px 16px;
+  border: 2px solid var(--wa-gold);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 3px var(--wa-navy), inset 0 0 0 4px rgb(214 170 90 / 0.6),
+    0 6px 14px rgb(10 8 24 / 0.35);
+}
+.wa-title h1 {
+  font-family: var(--font-display);
+  font-size: 25px;
+  line-height: 1.25;
+  font-weight: 800;
+  text-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
+}
+.wa-title p {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #ecd9ac;
+}
+.wa-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 2px solid var(--wa-gold);
+  border-radius: 8px 8px 0 0;
+}
+.wa-bar h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 800;
+}
+.wa-heading {
+  margin-inline: 4px;
+  margin-bottom: 10px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff3d6;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.8);
+}
+.wa-crest {
+  padding: 8px;
+  border: 1.5px solid var(--wa-gold);
+  border-radius: 50%;
+  background: var(--wa-navy);
+  color: #f3cf86;
+}
+.wa-estimate {
+  padding: 12px;
+  border: 1.5px dashed var(--wa-gold);
+  border-radius: 8px;
+  background: #f8e8c4;
+  font-size: 14px;
+}
+
+/* ボタンと切り替え */
+.app-shell-cast :is(.btn-cast-primary, .btn-cast-gold, .btn-cast-velvet) {
+  border: 1.5px solid #e0b660;
+  border-radius: 8px;
+  text-shadow: none;
+}
+.app-shell-cast .btn-cast-primary {
+  background: linear-gradient(180deg, #b8321f, #8a1c14);
+  box-shadow: inset 0 0 0 2px rgb(255 225 160 / 0.22), 0 3px 0 #4d0f0a;
+}
+.app-shell-cast .btn-cast-gold {
+  background: linear-gradient(180deg, #f6dc92, #d2a042);
+  color: #3a2408;
+  box-shadow: 0 3px 0 #7d5a1c;
+}
+.app-shell-cast .btn-cast-velvet {
+  background: linear-gradient(180deg, #26397a, #17244d);
+  color: #ffe9b8;
+  box-shadow: 0 2px 0 #0a1130;
+}
+.app-shell-cast :is(.btn-cast-rose, .btn-cast-pearl) {
+  border: 1.5px solid var(--wa-gold);
+  border-radius: 8px;
+  background: var(--wa-paper);
+  color: var(--wa-red);
+  box-shadow: 0 2px 0 rgb(120 84 30 / 0.55);
+}
+.app-shell-cast .btn-cast-pearl {
+  color: var(--wa-ink);
+}
+.app-shell-cast :is(.jewel-tab, .jewel-tab-active) {
+  padding: 8px 13px;
+  border: 1.5px solid var(--wa-gold);
+  border-radius: 8px;
+  font-size: 12px;
+  box-shadow: 0 2px 5px rgb(10 8 24 / 0.3);
+}
+.app-shell-cast .jewel-tab {
+  background: var(--wa-paper);
+  color: var(--wa-sub);
+}
+.app-shell-cast .jewel-tab-active {
+  background: linear-gradient(180deg, #b8321f, #8a1c14);
+  color: #fff3d6;
+}
+.app-shell-cast .field {
+  border-radius: 8px;
+  background: #fffdf6;
+}
+.app-shell-cast .growth-ribbon {
+  border: 1px solid var(--wa-gold);
+  border-radius: 6px;
+  background: #f8e8c4;
+  color: #5a3a10;
+}
+
+/* 額ぶち・レア度 */
+.app-shell-cast .jewel-trading-frame {
+  border-radius: 14px;
+}
+.app-shell-cast .jewel-trading-frame > div {
+  border-radius: 11px;
+}
+.app-shell-cast .jewel-trading-frame > .p-4 {
+  background: linear-gradient(180deg, #26397a, #111a3a);
+}
+.app-shell-cast .jewel-trading-frame::before,
+.app-shell-cast .jewel-trading-frame::after {
+  content: none;
+}
+.app-shell-cast [class*='rarity-frame-'] {
+  border-radius: 10px;
+  background: var(--wa-paper);
+}
+.app-shell-cast .rarity-frame-N {
+  border-color: #b9ab8c;
+}
+.app-shell-cast .rarity-frame-SSR {
+  border-width: 2px;
+  background: linear-gradient(150deg, #ffe9ac, var(--wa-paper) 55%);
+}
+.app-shell-cast .gacha-banner {
+  border: 2px solid var(--wa-gold);
+  border-radius: 12px;
+  background: radial-gradient(ellipse 80% 60% at 50% 0%, #c8402f, transparent 70%),
+    linear-gradient(180deg, #7c1f16, #35100f);
+}
+
+/* 運営チャット */
+.app-shell-cast .chat-panel {
+  margin-inline: 4px;
+  border: 2px solid var(--wa-gold);
+  border-radius: 10px;
+}
+.app-shell-cast .chat-head {
+  border-bottom: 2px solid var(--wa-gold);
+}
+.app-shell-cast .chat-head p:first-child {
+  display: none;
+}
+.app-shell-cast .chat-body {
+  background: var(--wa-paper-deep);
+}
+.app-shell-cast .chat-mine {
+  background: var(--wa-navy);
+}
+
+/* 下に固定される自分の順位・知らせ */
+.wa-myrank-wrap {
+  bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.wa-myrank {
+  border: 2px solid var(--wa-gold);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #a52a1c, #74170f);
+  color: #fff3d6;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+}
+.wa-place {
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1;
+  font-weight: 800;
+}
+.wa-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom));
+  z-index: 60;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border: 2px solid var(--wa-gold);
+  border-radius: 8px;
+  background: var(--wa-navy);
+  color: #fff3d6;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+/* マイページ */
+.wa-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
+  gap: 14px;
+  padding: 12px;
+}
+.wa-hero dl {
+  display: grid;
+  gap: 5px;
+}
+.wa-hero dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #e2cf9f;
+}
+.wa-hero dt {
+  font-size: 12px;
+  color: var(--wa-sub);
+}
+.wa-hero dd {
+  font-size: 15px;
+  font-weight: 800;
+}
+.wa-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  padding: 11px 14px;
+  border-bottom: 1px solid #e2cf9f;
+  text-align: left;
+}
+.wa-row:last-child {
+  border-bottom: 0;
+}
+.wa-row > dt {
+  width: 76px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--wa-sub);
+}
+.wa-row > dd {
+  min-width: 0;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+}
+.wa-progress {
+  height: 10px;
+  overflow: hidden;
+  border: 1px solid var(--wa-gold);
+  border-radius: 5px;
+  background: var(--wa-paper-deep);
+}
+.wa-progress > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #d99a2f, #b8321f);
+}
+.wa-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--wa-red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.wa-badge-done {
+  background: #e4d5ac;
+  color: var(--wa-sub);
+}
+.wa-wages {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.wa-wages > div {
+  padding: 8px 2px;
+  border: 1px solid #d9c391;
+  border-radius: 8px;
+  background: var(--wa-paper-deep);
+  text-align: center;
+}
+.wa-wages > .is-current {
+  border: 2px solid var(--wa-red);
+  background: #fbe3b4;
+}
+.wa-wages b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.2;
+}
+.wa-wages span {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 背景の上にじかに置く文字 */
+.app-shell-cast .wa-on-bg {
+  color: #fff3d6;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+}

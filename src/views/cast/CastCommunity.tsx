@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { MessageCircle, Plus } from 'lucide-react'
+import { PageTitle } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
 
 export function CastCommunity() {
@@ -23,33 +24,26 @@ export function CastCommunity() {
 
   return (
     <div className="space-y-4 pb-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--color-cast-secondary)]">
-            COMMUNITY
-          </p>
-          <h1 className="font-display text-2xl font-black text-[var(--color-cast-text)]">
-            コミュニティ
-          </h1>
-          <p className="text-sm text-[var(--color-cast-muted)]">
-            アバター名だけの掲示板。Tipsをシェアしよう
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setComposerOpen(true)}
-          className="inline-flex items-center gap-1 rounded-[14px] bg-[var(--color-cast-secondary)] px-3 py-2 text-xs font-bold text-white shadow-card"
-        >
-          <Plus className="h-4 w-4" />
-          投稿
-        </button>
-      </div>
+      <PageTitle
+        title="掲示板"
+        lead="アバター名だけで話せます。現場のコツを教えあおう"
+        action={
+          <button
+            type="button"
+            onClick={() => setComposerOpen(true)}
+            className="btn-cast-primary shrink-0 !px-3 !py-2 !text-xs"
+          >
+            <Plus className="h-4 w-4" />
+            投稿
+          </button>
+        }
+      />
 
       <ul className="space-y-3">
         {state.posts.map((post) => (
           <li
             key={post.id}
-            className="rounded-[24px] bg-white p-4 shadow-card"
+            className="wa-paper p-4"
           >
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span className="font-bold text-orange-600">
@@ -122,7 +116,7 @@ export function CastCommunity() {
                 />
                 <button
                   type="submit"
-                  className="rounded-full bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+                  className="btn-cast-velvet shrink-0 !text-xs"
                 >
                   送信
                 </button>
@@ -170,7 +164,7 @@ export function CastCommunity() {
               </button>
               <button
                 type="submit"
-                className="rounded-full bg-teal-600 px-4 py-2 text-sm font-bold text-white"
+                className="btn-cast-primary"
               >
                 投稿する
               </button>

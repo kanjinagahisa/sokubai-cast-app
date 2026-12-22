@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import type {
   AdminTab,
   AdminUser,
@@ -357,13 +358,19 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     )
   }, [state.casts, state.currentCastId])
 
+  // 結果のメッセージを返す操作用。ふつうの setState は後でまとめて計算されることが
+  // あり、成功しても「できませんでした」と返ってしまうため、その場で計算させる
+  const applyNow = useCallback((update: (s: AppState) => AppState) => {
+    flushSync(() => setState(update))
+  }, [])
+
   const setRole = useCallback((role: AppRole) => {
     setState((s) => ({ ...s, role }))
   }, [])
 
   const tryEnterAdmin = useCallback((email?: string) => {
     let result = { ok: false, message: '許可リストにないGoogleアカウントです。' }
-    setState((s) => {
+    applyNow((s) => {
       const requested = (email ?? s.demoAdminEmail).trim()
       const fallback =
         s.settings.adminUsers.find((u) => u.active)?.email ?? requested
@@ -382,7 +389,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       return { ...s, role: 'admin', demoAdminEmail: target }
     })
     return result
-  }, [])
+  }, [applyNow])
 
   const setCastTab = useCallback((castTab: CastTab) => {
     setState((s) => ({ ...s, castTab }))
@@ -466,7 +473,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const part = getMobageItem(partId)
       if (!part) return { ok: false, message: 'アイテムが見つかりません' }
       let result = { ok: false, message: '購入できませんでした' }
-      setState((s) => {
+      applyNow((s) => {
         const casts = s.casts.map((cast) => {
           if (cast.id !== castId) return cast
           if (cast.unlockedPartIds.includes(partId)) {
@@ -504,12 +511,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       })
       return result
     },
-    [],
+    [applyNow],
   )
 
   const claimLoginBonus = useCallback((castId: string) => {
     let result = { ok: false, message: '今日はすでに受け取り済みです' }
-    setState((s) => {
+    applyNow((s) => {
       const today = todayKey()
       const casts = s.casts.map((cast) => {
         if (cast.id !== castId) return cast
@@ -537,11 +544,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       return { ...s, casts }
     })
     return result
-  }, [])
+  }, [applyNow])
 
   const claimAttendanceBonus = useCallback((castId: string) => {
     let result = { ok: false, message: '今日はすでに出勤済みです' }
-    setState((s) => {
+    applyNow((s) => {
       const today = todayKey()
       const casts = s.casts.map((cast) => {
         if (cast.id !== castId) return cast
@@ -577,11 +584,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       return { ...s, casts }
     })
     return result
-  }, [])
+  }, [applyNow])
 
   const cheerCast = useCallback((targetId: string) => {
     let result = { ok: false, message: '応援できませんでした' }
-    setState((s) => {
+    applyNow((s) => {
       if (targetId === s.currentCastId) {
         result = { ok: false, message: '自分は応援できません' }
         return s
@@ -612,7 +619,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
     })
     return result
-  }, [])
+  }, [applyNow])
 
   const updateSpeechBubble = useCallback((castId: string, text: string) => {
     setState((s) => ({
@@ -628,7 +635,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const runGacha = useCallback((castId: string, pulls: 1 | 3) => {
     let result = { ok: false, message: 'ガチャに失敗しました' }
     const cost = pulls === 1 ? GACHA_COST_1 : GACHA_COST_3
-    setState((s) => {
+    applyNow((s) => {
       const cast = s.casts.find((c) => c.id === castId)
       if (!cast) return s
       if (cast.points < cost) {
@@ -663,7 +670,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
     })
     return result
-  }, [])
+  }, [applyNow])
 
   const clearGacha = useCallback(() => {
     setState((s) => ({ ...s, lastGacha: null }))

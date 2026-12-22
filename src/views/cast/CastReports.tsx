@@ -8,6 +8,7 @@ import {
   formatPoints,
   wageRankThresholdLabel,
 } from '../../lib/ranks'
+import { PageTitle } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
 import type {
   ProductCategory,
@@ -71,21 +72,14 @@ export function CastReports() {
 
   return (
     <div className="space-y-5 pb-4">
-      <div>
-        <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--color-cast-secondary)]">
-          PERFORMANCE
-        </p>
-        <h1 className="font-display text-2xl font-black text-[var(--color-cast-text)]">
-          実績レポート提出
-        </h1>
-        <p className="text-sm text-[var(--color-cast-muted)]">
-          指標ごとに入力 → 日次生産性ポイントを自動試算。承認後に累計へ反映されます
-        </p>
-      </div>
+      <PageTitle
+        title="実績レポート"
+        lead="件数を入れるとポイントを自動で試算します。承認後に累計へ反映されます"
+      />
 
       <form
         onSubmit={onSubmit}
-        className="space-y-3 rounded-[24px] bg-white p-4 shadow-card"
+        className="wa-paper space-y-3 p-4"
       >
         <Field label="実施日">
           <input
@@ -153,7 +147,7 @@ export function CastReports() {
           </p>
         </div>
 
-        <div className="rounded-[18px] bg-[var(--color-cast-surface-alt)] px-3 py-3 text-sm">
+        <div className="wa-estimate">
           <p className="text-xs font-semibold text-[var(--color-cast-muted)]">ポイント自動試算</p>
           <p className="font-numeric mt-0.5 text-3xl font-black text-[var(--color-cast-text)]">
             {formatPoints(estimated)}{' '}
@@ -202,14 +196,14 @@ export function CastReports() {
       </form>
 
       <section>
-        <h2 className="mb-2 font-display text-base font-bold text-slate-900">
+        <h2 className="wa-heading">
           提出履歴
         </h2>
         <ul className="space-y-2">
           {myReports.map((report) => (
             <li
               key={report.id}
-              className="rounded-[20px] bg-white p-3 shadow-card"
+              className="wa-paper p-3"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -247,7 +241,7 @@ export function CastReports() {
       </section>
 
       {toast && (
-        <div className="fixed bottom-24 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-lg">
+        <div className="wa-toast" role="status">
           {toast}
         </div>
       )}

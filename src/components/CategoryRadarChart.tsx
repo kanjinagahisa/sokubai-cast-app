@@ -63,9 +63,9 @@ export function CategoryRadarChart({
       >
         <defs>
           <linearGradient id="radarFillGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.55" />
-            <stop offset="55%" stopColor="#22D3EE" stopOpacity="0.42" />
-            <stop offset="100%" stopColor="#1D4ED8" stopOpacity="0.38" />
+            <stop offset="0%" stopColor="#c8402f" stopOpacity="0.55" />
+            <stop offset="55%" stopColor="#e39a3a" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#9a2119" stopOpacity="0.38" />
           </linearGradient>
           <radialGradient id="radarTopGlow" cx="50%" cy="50%" r="50%">
             <stop offset="0%" stopColor="#FBBF24" stopOpacity="0.9" />
@@ -86,7 +86,7 @@ export function CategoryRadarChart({
             key={lv}
             points={ringPoints(cx, cy, maxR * lv, n)}
             fill="none"
-            stroke={lv === 1 ? '#94A3B8' : '#CBD5E1'}
+            stroke={lv === 1 ? '#8f7340' : '#d9c48f'}
             strokeWidth={lv === 1 ? 1.4 : 1}
             opacity={lv === 1 ? 0.95 : 0.75}
           />
@@ -103,7 +103,7 @@ export function CategoryRadarChart({
               y1={cy}
               x2={tip.x}
               y2={tip.y}
-              stroke="#CBD5E1"
+              stroke="#d9c48f"
               strokeWidth={1}
             />
           )
@@ -118,7 +118,7 @@ export function CategoryRadarChart({
               x={p.x + 3}
               y={p.y + 3}
               fontSize={8}
-              fill="#94A3B8"
+              fill="#8f7340"
               fontWeight={700}
             >
               {v}
@@ -130,7 +130,7 @@ export function CategoryRadarChart({
         <polygon
           points={scorePoly}
           fill="url(#radarFillGrad)"
-          stroke="#1D4ED8"
+          stroke="#9a2119"
           strokeWidth={2.4}
           strokeLinejoin="round"
           filter="url(#radarSoft)"
@@ -173,7 +173,7 @@ export function CategoryRadarChart({
                 cy={p.y}
                 r={isTop ? 5.5 : 4}
                 fill={isTop ? '#F59E0B' : '#FFFFFF'}
-                stroke={isTop ? '#B45309' : '#1D4ED8'}
+                stroke={isTop ? '#B45309' : '#9a2119'}
                 strokeWidth={isTop ? 2.2 : 2}
               />
 
@@ -183,7 +183,7 @@ export function CategoryRadarChart({
                 textAnchor={textAnchor}
                 fontSize={10}
                 fontWeight={800}
-                fill={isTop ? '#B45309' : '#334155'}
+                fill={isTop ? '#B45309' : '#3a2a18'}
               >
                 {lines.map((line, li) => (
                   <tspan key={`${p.cat}-${line}`} x={lp.x} dy={li === 0 ? 0 : 11}>
@@ -197,7 +197,7 @@ export function CategoryRadarChart({
                 textAnchor={textAnchor}
                 fontSize={12}
                 fontWeight={900}
-                fill={isTop ? '#D97706' : '#1E3A8A'}
+                fill={isTop ? '#9a5a08' : '#17244d'}
               >
                 {p.value}
               </text>

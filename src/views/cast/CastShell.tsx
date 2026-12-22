@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ChatPanel } from '../../components/ChatPanel'
+import { useHomeTheme } from '../../lib/homeTheme'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab } from '../../types'
 import { CastGameHome } from './CastGameHome'
@@ -10,6 +11,7 @@ import { CastRankings } from './CastRankings'
 import { CastReports } from './CastReports'
 import { CastCommunity } from './CastCommunity'
 import { CastJobs } from './CastJobs'
+import './castWa.css'
 import { CAST_NAV, homeAsset, type CommunityPane } from './castNav'
 
 function CommunityHub({
@@ -33,11 +35,7 @@ function CommunityHub({
             key={id}
             type="button"
             onClick={() => setPane(id)}
-            className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${
-              pane === id
-                ? 'bg-[#1e4fd6] text-white'
-                : 'bg-white text-slate-600 shadow-card'
-            }`}
+            className={pane === id ? 'jewel-tab-active' : 'jewel-tab'}
           >
             {label}
           </button>
@@ -54,6 +52,7 @@ function CommunityHub({
 
 export function CastShell() {
   const { state, setCastTab } = useAppStore()
+  const theme = useHomeTheme()
   const [communityPane, setCommunityPane] = useState<CommunityPane>('board')
 
   function open(tab: CastTab, pane: CommunityPane = 'board') {
@@ -65,7 +64,12 @@ export function CastShell() {
   if (state.castTab === 'home') return <CastGameHome onOpen={open} />
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-57px)] max-w-lg flex-col px-3 pb-28 pt-3 sm:px-5">
+    <div className="wa-page mx-auto flex min-h-[calc(100vh-57px)] max-w-lg flex-col px-3 pb-28 pt-3 sm:px-5">
+      <div
+        className="wa-backdrop"
+        style={{ backgroundImage: `url(${homeAsset(`season/bg_${theme}`)})` }}
+        aria-hidden="true"
+      />
       <div className="flex-1">
         {state.castTab === 'mypage' && <CastHome />}
         {state.castTab === 'dressup' && <CastDressUp />}

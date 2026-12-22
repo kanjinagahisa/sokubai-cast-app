@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
 export type HomeTheme =
   | 'spring'
@@ -72,4 +72,10 @@ export function useThemeOverride(): HomeTheme | null {
     },
     () => override,
   )
+}
+
+/** いま表示する背景（設定で選んだもの、なければ今日の日付のもの） */
+export function useHomeTheme(): HomeTheme {
+  const [today] = useState(() => themeForDate(new Date()))
+  return useThemeOverride() ?? today
 }

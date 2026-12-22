@@ -8,6 +8,7 @@ import {
   itemsBySlot,
   rarityBadgeClass,
 } from '../../data/mobageCatalog'
+import { PageTitle } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
 import type { EquippedLoadout, MobageSlot, PartRarity } from '../../types/avatar'
 import {
@@ -118,14 +119,7 @@ export function CastDressUp() {
 
   return (
     <div className="space-y-4 pb-4">
-      <div className="min-w-0">
-        <p className="text-[11px] font-bold tracking-[0.18em] text-[#5A6A88]">
-          DRESS-UP STUDIO
-        </p>
-        <h1 className="font-display text-lg font-black whitespace-nowrap text-[#1B3E78] sm:text-xl">
-          きせかえスタジオ
-        </h1>
-      </div>
+      <PageTitle title="きせかえ" lead="持っている衣装を着せて、コーデを保存できます" />
 
       {/* Demo SSR try-on */}
       <div className="flex flex-wrap gap-2">
@@ -232,7 +226,7 @@ export function CastDressUp() {
             {r}
           </button>
         ))}
-        <label className="ml-auto flex items-center gap-1.5 text-[11px] font-semibold text-[var(--color-cast-muted)]">
+        <label className="wa-on-bg ml-auto flex items-center gap-1.5 text-xs font-bold">
           <input
             type="checkbox"
             checked={ownedOnly}

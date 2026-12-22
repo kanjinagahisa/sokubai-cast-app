@@ -4,7 +4,7 @@ import {
   ATTENDANCE_PTS,
   todayKey,
 } from '../../lib/bonuses'
-import { themeForDate, useThemeOverride } from '../../lib/homeTheme'
+import { useHomeTheme } from '../../lib/homeTheme'
 import { pointsToRank } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab, OverallRank } from '../../types'
@@ -32,8 +32,7 @@ export function CastGameHome({
     useAppStore()
   const [sheet, setSheet] = useState<Sheet>(null)
 
-  const [todayTheme] = useState(() => themeForDate(new Date()))
-  const theme = useThemeOverride() ?? todayTheme
+  const theme = useHomeTheme()
 
   const rank = pointsToRank(currentCast.points, state.settings.rankThresholds)
   const attended = currentCast.lastAttendanceDate === todayKey()

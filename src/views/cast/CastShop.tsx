@@ -11,6 +11,7 @@ import {
   GACHA_COST_1,
   GACHA_COST_3,
 } from '../../lib/bonuses'
+import { PageTitle, useToast } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
 import type { MobageItem, PartRarity } from '../../types/avatar'
 
@@ -65,6 +66,8 @@ export function CastShop() {
     [],
   )
 
+  const [toastView, toast] = useToast()
+
   function buy(part: MobageItem) {
     const currency =
       tab === 'コインショップ' || (part.priceCoins && !part.priceAchievementPt)
@@ -73,13 +76,13 @@ export function CastShop() {
           ? 'achievement_pt'
           : 'coin'
     const result = purchasePart(currentCast.id, part.id, currency)
-    window.alert(result.message)
+    toast(result.message)
   }
 
   function pull(n: 1 | 3) {
     const r = runGacha(currentCast.id, n)
     if (!r.ok) {
-      window.alert(r.message)
+      toast(r.message)
       return
     }
     setRevealing(true)
@@ -97,17 +100,7 @@ export function CastShop() {
 
   return (
     <div className="space-y-4 pb-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--color-cast-muted)]">
-            LUXURY SHOP
-          </p>
-          <h1 className="font-display text-2xl font-black whitespace-nowrap">ショップ</h1>
-          <p className="text-xs text-[var(--color-cast-muted)]">
-            コイン＆実績PtでMobageコーデを充実
-          </p>
-        </div>
-      </div>
+      <PageTitle title="ショップ" lead="コインと実績Ptで衣装をそろえよう" />
 
       <div className="growth-ribbon w-fit max-w-full">
         <Sparkles className="h-3 w-3 shrink-0" />
@@ -241,6 +234,7 @@ export function CastShop() {
         </div>
       )}
 
+      {toastView}
       {state.lastGacha && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
           <div className="pointer-events-none absolute inset-0 overflow-hidden">

@@ -4,6 +4,7 @@ import { MobageAvatar } from '../../components/MobageAvatar'
 import { RankBadge } from '../../components/RankBadge'
 import { CategoryBars } from '../../components/CategoryChart'
 import { AREAS, CATEGORIES, pointsToRank } from '../../lib/ranks'
+import { PageTitle, useToast } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
 import type { ActivityArea, CastProfile, ProductCategory } from '../../types'
 
@@ -38,27 +39,19 @@ export function CastRankings() {
       : `強み ${cast.categoryScores[filter]}`
   }
 
+  const [toastView, toast] = useToast()
+
   function onCheer(id: string) {
     const result = cheerCast(id)
-    window.alert(result.message)
+    toast(result.message)
   }
 
   return (
     <div className="space-y-4 pb-28">
-      <div>
-        <p className="text-[11px] font-bold tracking-[0.18em] text-[var(--color-cast-secondary)]">
-          TOP PERFORMERS
-        </p>
-        <h1 className="font-display text-2xl font-black text-[var(--color-cast-text)]">
-          ランキング
-        </h1>
-        <p className="text-sm text-[var(--color-cast-muted)]">
-          応援（拍手・あいさつ）でチームを盛り上げよう
-        </p>
-      </div>
+      <PageTitle title="ランキング" lead="応援（拍手・あいさつ）でチームを盛り上げよう" />
 
       {top3.length >= 3 && (
-        <section className="jewel-card rounded-[28px] p-4 pt-6">
+        <section className="wa-paper p-4 pb-0 pt-7">
           <div className="grid grid-cols-3 items-end gap-2">
             <PodiumCard
               place={2}
@@ -129,10 +122,10 @@ export function CastRankings() {
           return (
             <li key={cast.id}>
               <div
-                className={`flex w-full items-center gap-3 rounded-[20px] p-3 shadow-card ${
+                className={`wa-paper flex w-full items-center gap-3 p-3 ${
                   isMe
-                    ? 'bg-[var(--color-cast-surface-alt)] ring-1 ring-[var(--color-cast-primary)]/30'
-                    : 'bg-white'
+                    ? 'wa-paper-me'
+                    : ''
                 }`}
               >
                 <button
@@ -159,7 +152,7 @@ export function CastRankings() {
                   <button
                     type="button"
                     onClick={() => onCheer(cast.id)}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#FFF3E8] px-2.5 py-1.5 text-[10px] font-extrabold text-[var(--color-cast-primary-dark)]"
+                    className="btn-cast-rose shrink-0"
                   >
                     <HeartHandshake className="h-3.5 w-3.5" />
                     応援
@@ -172,15 +165,19 @@ export function CastRankings() {
       </ol>
 
       {me && (
-        <div className="fixed bottom-[72px] left-0 right-0 z-20 px-4">
-          <div className="mx-auto flex max-w-lg items-center gap-3 rounded-[20px] border border-[var(--color-cast-primary)]/25 bg-[var(--color-cast-text)] px-4 py-3 text-white shadow-elevated">
+        <div className="wa-myrank-wrap fixed left-0 right-0 z-20 px-4">
+          <div className="wa-myrank mx-auto flex max-w-lg items-center gap-3 px-4 py-2">
             <div>
-              <p className="text-[10px] font-bold tracking-[0.16em] text-white/60">
-                YOUR RANK
-              </p>
-              <p className="font-numeric text-xl font-black">#{myIndex + 1}</p>
+              <p className="text-[11px] font-bold text-white/80">あなたの順位</p>
+              <p className="font-numeric text-xl font-black">{myIndex + 1}位</p>
             </div>
-            <MobageAvatar equipped={me.equipped} size={44} />
+            <div className="h-12 w-10 shrink-0 overflow-hidden rounded-md">
+              <MobageAvatar
+                equipped={me.equipped}
+                size={44}
+                className="!w-full !rounded-md !shadow-none"
+              />
+            </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-extrabold">{me.avatarName}</p>
               <p className="font-numeric text-xs text-white/70">{metricOf(me)}</p>
@@ -189,6 +186,7 @@ export function CastRankings() {
         </div>
       )}
 
+      {toastView}
       {selected && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#202C43]/45 sm:items-center sm:p-4">
           <button
@@ -267,9 +265,9 @@ function PodiumCard({
   featured?: boolean
 }) {
   const tones = {
-    1: 'from-[#FFE9A7] to-[#E7AD32]',
-    2: 'from-[#E8EEF5] to-[#B7C7D8]',
-    3: 'from-[#F0E0D0] to-[#C4A484]',
+    1: 'from-[#f7d67a] to-[#c98f2a]',
+    2: 'from-[#33509c] to-[#17244d]',
+    3: 'from-[#b9432f] to-[#7c1f16]',
   } as const
 
   return (
@@ -297,7 +295,9 @@ function PodiumCard({
       <div
         className={`mt-2 flex ${heightClass} items-start justify-center rounded-t-[16px] bg-gradient-to-b ${tones[place]} pt-2 shadow-inner`}
       >
-        <span className="font-numeric text-lg font-black text-[#202C43]/80">
+        <span
+          className={`wa-place ${place === 1 ? 'text-[#4a2c08]' : 'text-[#fff3d6]'}`}
+        >
           {place}
         </span>
       </div>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Briefcase, MapPin } from 'lucide-react'
+import { PageTitle } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
 
 export function CastJobs() {
@@ -17,14 +18,7 @@ export function CastJobs() {
 
   return (
     <div className="space-y-3">
-      <div>
-        <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--color-cast-secondary)]">
-          JOBS
-        </p>
-        <h2 className="font-display text-xl font-black text-[var(--color-cast-text)]">
-          募集案件
-        </h2>
-      </div>
+      <PageTitle title="案件をさがす" lead="行きたい現場を選んで応募しよう" />
       {flash && (
         <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
           {flash}
@@ -43,10 +37,10 @@ export function CastJobs() {
           return (
             <li
               key={job.id}
-              className="rounded-[22px] bg-white p-4 shadow-card ring-1 ring-slate-100"
+              className="wa-paper p-4"
             >
               <div className="flex items-start gap-2">
-                <div className="rounded-xl bg-[#e8efff] p-2 text-[#1e4fd6]">
+                <div className="wa-crest">
                   <Briefcase className="h-4 w-4" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -55,7 +49,7 @@ export function CastJobs() {
                     <MapPin className="h-3 w-3" />
                     {job.venue} · {job.area}
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#1e4fd6]">
+                  <p className="mt-1 text-xs font-bold text-[#9a2119]">
                     {job.date} {job.startTime}–{job.endTime} · {job.wageHint}
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
@@ -74,7 +68,7 @@ export function CastJobs() {
                       <button
                         type="button"
                         onClick={() => void onApply(job.id)}
-                        className="btn-cast-primary w-full !rounded-full !py-2.5 text-sm"
+                        className="btn-cast-primary w-full"
                       >
                         この案件に応募
                       </button>
