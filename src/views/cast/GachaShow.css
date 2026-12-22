@@ -1,0 +1,387 @@
+/* ガチャの演出（福引 → のれん → 登場） */
+.gs {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  margin: 0 !important;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(circle at 50% 45%, #a62a20, #4a0c0c 78%);
+  font-family: 'Shippori Mincho', serif;
+  font-weight: 800;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.gs[data-lucky='true'] {
+  background: radial-gradient(circle at 50% 45%, #ffd768, #b3541a 45%, #4a0c0c 90%);
+}
+.gs[data-rarity='N'] {
+  background: radial-gradient(circle, #7d8fb8, #1d2a55 80%);
+}
+.gs[data-rarity='R'] {
+  background: radial-gradient(circle, #4d93e6, #12235c 80%);
+}
+.gs[data-rarity='SR'] {
+  background: radial-gradient(circle, #ffd35c, #8a4a10 82%);
+}
+.gs[data-rarity='SSR'] {
+  background: radial-gradient(circle, #fff2b8, #ff8fb4 45%, #5a2a8c 95%);
+}
+/* 紅白幕 */
+.gs-curtain {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 54px;
+  background: repeating-linear-gradient(90deg, #c8202a 0 34px, #fff 34px 68px);
+  border-bottom: 5px solid #c99a45;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 0.4);
+}
+/* のぼり旗 */
+.gs-banner {
+  position: absolute;
+  bottom: 12%;
+  padding: 14px 7px;
+  writing-mode: vertical-rl;
+  font-size: clamp(18px, 5vmin, 34px);
+  letter-spacing: 0.08em;
+  background: #c8202a;
+  border: 3px solid #fff;
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35);
+  transform-origin: top center;
+  animation: gs-sway 2.4s ease-in-out infinite alternate;
+}
+.gs-banner-l {
+  left: 3%;
+}
+.gs-banner-r {
+  right: 3%;
+  background: #17244d;
+  animation-delay: -1.2s;
+}
+.gs[data-rarity] .gs-banner {
+  display: none;
+}
+
+.gs-spin {
+  position: absolute;
+  inset: 60px 0 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.gs-spin h2 {
+  font-size: clamp(24px, 7vmin, 46px);
+  color: #ffe9a8;
+  text-shadow: 0 3px 0 #4a0c0c;
+}
+.gs-spin p {
+  font-size: clamp(16px, 4.4vmin, 26px);
+  text-shadow: 0 2px 4px rgb(0 0 0 / 0.6);
+}
+.gs-drum {
+  width: min(92vw, 520px);
+  min-height: 0;
+  flex: 0 1 500px;
+}
+.gs-drum-body {
+  transform-box: view-box;
+  transform-origin: 200px 160px;
+  animation: gs-turn cubic-bezier(0.3, 0, 0.5, 1) both;
+}
+.gs-drum-text {
+  font-size: 40px;
+  fill: #b3202a;
+}
+.gs-tray-text {
+  font-size: 22px;
+  fill: #7a2018;
+}
+.gs-ball {
+  animation: gs-drop 0.65s both;
+}
+.gs-ball-glow {
+  animation: gs-pulse 0.5s ease-in-out infinite alternate;
+}
+
+.gs-reveal {
+  position: absolute;
+  inset: 0;
+}
+.gs-rays {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  width: 180vmax;
+  aspect-ratio: 1;
+  margin: -90vmax 0 0 -90vmax;
+  background: repeating-conic-gradient(
+    rgb(255 255 255 / 0.2) 0 9deg,
+    transparent 9deg 18deg
+  );
+  mask: radial-gradient(circle, #000 10%, transparent 60%);
+  animation: gs-spin 26s linear infinite;
+}
+.gs-chara {
+  position: absolute;
+  left: 0;
+  top: 58px;
+  width: 100%;
+  height: calc(100% - 210px);
+  filter: drop-shadow(0 0 14px rgb(255 255 255 / 0.65));
+  animation: gs-enter 0.7s 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.gs-shout {
+  position: absolute;
+  top: 76px;
+  left: 5%;
+  padding: 8px 14px;
+  border: 3px solid #2a1a10;
+  border-radius: 18px 18px 18px 4px;
+  background: #fff;
+  color: #2a1a10;
+  font-size: clamp(13px, 3.9vw, 24px);
+  animation: gs-pop 0.35s 1s both;
+}
+.gs-plate {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  width: min(88vw, 420px);
+  padding: 10px 16px;
+  translate: -50% 0;
+  text-align: center;
+  border: 3px solid #c99a45;
+  border-radius: 10px;
+  background: #17244d;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.4);
+  animation: gs-pop 0.35s 0.85s both;
+}
+.gs-plate p {
+  margin-top: 2px;
+  font-size: 14px;
+  color: #ffe9a8;
+}
+.gs-plate h2 {
+  font-size: 32px;
+  line-height: 1.2;
+}
+.gs-stamp {
+  position: absolute;
+  right: max(5%, 50% - 270px);
+  bottom: 150px;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  aspect-ratio: 1;
+  border: 6px double #d3202c;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.92);
+  color: #d3202c;
+  font-size: 27px;
+  rotate: -14deg;
+  animation: gs-stamp 0.28s 1.3s cubic-bezier(0.3, 0, 0.6, 1.3) both;
+}
+.gs-stamp[data-again='true'] {
+  border-color: #2c58b0;
+  color: #2c58b0;
+}
+/* 「ソクバイ」のれん */
+.gs-noren {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  pointer-events: none;
+}
+.gs-noren span {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: min(21vw, 200px);
+  color: #fff;
+  background:
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.16) 0 8px, transparent 8px 60px),
+    #17244d;
+  border-top: 14px solid #8a5a2b;
+  animation: gs-noren-l 0.6s 0.45s cubic-bezier(0.6, 0, 0.8, 0.4) both;
+}
+.gs-noren span:last-child {
+  animation-name: gs-noren-r;
+}
+
+.gs-confetti {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.gs-confetti i {
+  position: absolute;
+  top: -20px;
+  width: 10px;
+  height: 16px;
+  background: #e0262f;
+  animation: gs-fall 2.6s linear infinite both;
+}
+.gs-confetti i:nth-child(3n) {
+  background: #fff;
+}
+.gs-confetti i:nth-child(3n + 1) {
+  background: #ffd84a;
+}
+
+.gs-tools {
+  position: absolute;
+  right: 10px;
+  top: 66px;
+  display: flex;
+  gap: 8px;
+}
+.gs-tools button,
+.gs-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid #c99a45;
+  border-radius: 99px;
+  background: rgb(20 16 40 / 0.72);
+  color: #fff;
+  font: 700 14px 'Noto Sans JP', sans-serif;
+  cursor: pointer;
+}
+.gs-tools svg {
+  width: 20px;
+}
+.gs-next {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  min-width: 190px;
+  translate: -50% 0;
+  background: #9a2119;
+  animation: gs-pop 0.3s 1.5s both;
+}
+
+@keyframes gs-turn {
+  to {
+    transform: rotate(var(--turns));
+  }
+}
+@keyframes gs-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-86px);
+  }
+  10% {
+    opacity: 1;
+  }
+  55% {
+    transform: translateY(0);
+    animation-timing-function: ease-out;
+  }
+  75% {
+    transform: translateY(-20px);
+    animation-timing-function: ease-in;
+  }
+  100% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes gs-pulse {
+  to {
+    opacity: 0.3;
+  }
+}
+@keyframes gs-sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+@keyframes gs-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes gs-enter {
+  from {
+    opacity: 0;
+    transform: translateY(70px) scale(0.7);
+  }
+}
+@keyframes gs-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+@keyframes gs-stamp {
+  from {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+@keyframes gs-noren-l {
+  to {
+    transform: translateX(-160%) skewX(14deg);
+  }
+}
+@keyframes gs-noren-r {
+  to {
+    transform: translateX(160%) skewX(-14deg);
+  }
+}
+@keyframes gs-fall {
+  to {
+    transform: translateY(110vh) rotate(720deg);
+  }
+}
+
+/* 横向きのスマホなど、高さが足りないとき */
+@media (max-height: 520px) {
+  .gs-curtain {
+    height: 26px;
+  }
+  .gs-spin {
+    inset: 32px 0 8px;
+  }
+  .gs-tools {
+    top: 38px;
+  }
+  .gs-shout {
+    top: 44px;
+  }
+  .gs-chara {
+    top: 32px;
+    height: calc(100% - 36px);
+  }
+  .gs-plate {
+    left: 4%;
+    width: 30%;
+    translate: 0;
+  }
+  .gs-stamp {
+    right: 22%;
+    bottom: 80px;
+  }
+  .gs-next {
+    left: auto;
+    right: 4%;
+    translate: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gs * {
+    animation: none !important;
+  }
+  .gs-noren,
+  .gs-confetti {
+    display: none;
+  }
+}

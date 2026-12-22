@@ -15,6 +15,7 @@ import {
   GACHA_RATES,
   GACHA_REFUND,
 } from '../../lib/bonuses'
+import { GachaShow } from './GachaShow'
 import { useAppStore } from '../../store/AppStore'
 import { MOBAGE_SLOT_LABELS } from '../../types/avatar'
 import type { MobageItem } from '../../types/avatar'
@@ -41,6 +42,8 @@ export function CastShop() {
     state,
   } = useAppStore()
   const [tab, setTab] = useState<ShopTab>('キャラガチャ')
+  // 演出を見終わったガチャの日時。結果の一覧はそのあとに出す
+  const [watchedAt, setWatchedAt] = useState<string | null>(null)
   const [toastView, toast] = useToast()
   const owned = new Set(currentCast.unlockedPartIds)
   const ownedCharacters = itemsBySlot('character').filter((c) =>
@@ -181,7 +184,13 @@ export function CastShop() {
       )}
 
       {toastView}
-      {state.lastGacha && (
+      {state.lastGacha && state.lastGacha.at !== watchedAt && (
+        <GachaShow
+          results={state.lastGacha.results}
+          onDone={() => setWatchedAt(state.lastGacha?.at ?? null)}
+        />
+      )}
+      {state.lastGacha && state.lastGacha.at === watchedAt && (
         <div className="wa-result" role="dialog" aria-modal="true" aria-label="ガチャの結果">
           <h2 className="font-display">ガチャの結果</h2>
           <div className="wa-result-cards">
