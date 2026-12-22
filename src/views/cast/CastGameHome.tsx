@@ -4,10 +4,12 @@ import {
   ATTENDANCE_PTS,
   todayKey,
 } from '../../lib/bonuses'
+import { themeForDate, useThemeOverride } from '../../lib/homeTheme'
 import { pointsToRank } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab, OverallRank } from '../../types'
 import { CAST_NAV, homeAsset, type CommunityPane } from './castNav'
+import { HomeScene } from './HomeScene'
 import './CastGameHome.css'
 
 const RANK_STARS: Record<OverallRank, number> = {
@@ -30,24 +32,28 @@ export function CastGameHome({
     useAppStore()
   const [sheet, setSheet] = useState<Sheet>(null)
 
+  const [todayTheme] = useState(() => themeForDate(new Date()))
+  const theme = useThemeOverride() ?? todayTheme
+
   const rank = pointsToRank(currentCast.points, state.settings.rankThresholds)
   const attended = currentCast.lastAttendanceDate === todayKey()
   const hasUnread = state.notifications.some((n) => !n.read)
 
   return (
-    <main className="gh">
+    <main className="gh" data-theme={theme}>
       <h1 className="sr-only">ソクバイ！キャスト ホーム</h1>
-      <img className="gh-backdrop" src={homeAsset('bg')} alt="" />
+      <img className="gh-backdrop" src={homeAsset(`season/bg_${theme}`)} alt="" />
       <div className="gh-stage">
-        <picture>
-          <source media="(max-aspect-ratio: 1/1)" srcSet={homeAsset('bg')} />
-          <img className="gh-bg" src={homeAsset('bg_wide')} alt="" />
-        </picture>
-        <div className="gh-petals" aria-hidden="true">
-          {Array.from({ length: 9 }, (_, i) => (
-            <i key={i} />
-          ))}
-        </div>
+        <HomeScene theme={theme}>
+          <button
+            type="button"
+            className="gh-chara"
+            onClick={() => onOpen('dressup')}
+            aria-label="きせかえを開く"
+          >
+            <img src={homeAsset('chara')} alt="" />
+          </button>
+        </HomeScene>
 
         <button
           type="button"
@@ -104,15 +110,6 @@ export function CastGameHome({
           onClick={() => setSettingsModalOpen(true)}
         >
           <img src={homeAsset('gear')} alt="設定" />
-        </button>
-
-        <button
-          type="button"
-          className="gh-chara"
-          onClick={() => onOpen('dressup')}
-          aria-label="きせかえを開く"
-        >
-          <img src={homeAsset('chara')} alt="" />
         </button>
 
         <div className="gh-main">

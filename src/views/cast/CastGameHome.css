@@ -201,41 +201,22 @@
   width: calc(116 * var(--u));
 }
 
-/* 花びら */
-.gh-petals {
+/* 背景の動き（sceneEngine.ts が描く） */
+.gh-canvas {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
-.gh-petals i {
-  position: absolute;
-  top: -4%;
-  left: calc(var(--n) * 11%);
-  width: 12px;
-  height: 9px;
-  border-radius: 80% 0 80% 0;
-  background: #ffc4d6;
-  animation: gh-fall 13s linear infinite;
-  animation-delay: calc(var(--n) * -3.7s);
+.gh-canvas-bg {
+  opacity: 0;
 }
-.gh-petals i:nth-child(1) { --n: 1; }
-.gh-petals i:nth-child(2) { --n: 2; }
-.gh-petals i:nth-child(3) { --n: 3; }
-.gh-petals i:nth-child(4) { --n: 4; }
-.gh-petals i:nth-child(5) { --n: 5; }
-.gh-petals i:nth-child(6) { --n: 6; }
-.gh-petals i:nth-child(7) { --n: 7; }
-.gh-petals i:nth-child(8) { --n: 8; }
-.gh-petals i:nth-child(9) { --n: 9; }
-@keyframes gh-fall {
-  to {
-    transform: translate(-90px, 110dvh) rotate(400deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .gh-petals {
-    display: none;
-  }
+/* 夜の背景では、キャラだけ昼間の明るさで浮かないように少し落とす */
+.gh:is([data-theme='christmas'], [data-theme='halloween'], [data-theme='summer'])
+  .gh-chara
+  img {
+  filter: brightness(0.9) saturate(0.95);
 }
 
 /* 縦向き */

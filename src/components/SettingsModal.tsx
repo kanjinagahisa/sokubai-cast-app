@@ -1,5 +1,11 @@
 import { LogOut, Settings, X } from 'lucide-react'
 import { getFirebaseStatus, isFirebaseConfigured } from '../lib/firebase'
+import {
+  HOME_THEMES,
+  setThemeOverride,
+  useThemeOverride,
+  type HomeTheme,
+} from '../lib/homeTheme'
 import { useAppStore } from '../store/AppStore'
 import type { AppRole } from '../types'
 
@@ -40,6 +46,7 @@ export function SettingsModal() {
     isLive,
   } = useAppStore()
   const mode = getFirebaseStatus()
+  const themeOverride = useThemeOverride()
 
   if (!state.settingsModalOpen) return null
 
@@ -121,6 +128,26 @@ export function SettingsModal() {
                   ))}
                 </div>
               </div>
+
+              <label className="block">
+                <span className="mb-1.5 block text-xs font-bold text-[var(--color-cast-muted)]">
+                  ホームの背景（見比べ用）
+                </span>
+                <select
+                  value={themeOverride ?? ''}
+                  onChange={(e) =>
+                    setThemeOverride((e.target.value || null) as HomeTheme | null)
+                  }
+                  className="field"
+                >
+                  <option value="">自動（日付に合わせる）</option>
+                  {HOME_THEMES.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
 
               <label className="block">
                 <span className="mb-1.5 block text-xs font-bold text-[var(--color-cast-muted)]">
