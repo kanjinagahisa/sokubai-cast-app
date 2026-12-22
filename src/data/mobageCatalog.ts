@@ -34,7 +34,7 @@ export const MOBAGE_ITEMS: MobageItem[] = [
     unlock: 'initial',
     priceCoins: null,
     priceAchievementPt: null,
-    file: 'assets/home/season/bg_spring.webp',
+    file: 'assets/cast/bg_sakura.webp',
   },
   {
     id: 'bg_pastel_cafe',

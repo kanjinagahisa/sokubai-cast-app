@@ -34,8 +34,6 @@ export interface MobageItem {
   /** CSS filter for mood presets */
   filter?: string
   description?: string
-  /** 本番の絵に差し替える前の仮の絵 */
-  temporaryArt?: boolean
 }
 
 /** 今つけているもの */

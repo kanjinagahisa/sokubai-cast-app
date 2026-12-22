@@ -236,11 +236,6 @@ export function CastDressUp() {
                   >
                     {item.rarity}
                   </span>
-                  {owned && item.temporaryArt && (
-                    <span className="absolute bottom-1 right-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                      仮の絵
-                    </span>
-                  )}
                 </span>
                 <span className="block truncate text-xs font-bold">
                   {item.name}
