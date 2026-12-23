@@ -17,6 +17,7 @@ import {
   stageTierFromRank,
 } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
+import { AdminMembers } from './AdminMembers'
 import type {
   ActivityArea,
   CastProfile,
@@ -26,7 +27,7 @@ import type {
 } from '../../types'
 
 export function AdminDirectory() {
-  const { state, setClientPresentationMode } = useAppStore()
+  const { state, setClientPresentationMode, setCastStatus } = useAppStore()
   const [rankFilter, setRankFilter] = useState<OverallRank | 'すべて'>('すべて')
   const [areaFilter, setAreaFilter] = useState<ActivityArea | 'すべて'>('すべて')
   const [categoryFilter, setCategoryFilter] = useState<
@@ -37,6 +38,7 @@ export function AdminDirectory() {
   const casts = useMemo(() => {
     return state.casts
       .filter((cast) => {
+        if (cast.utageStatus !== 'active') return false
         const rank = pointsToRank(cast.points, state.settings.rankThresholds)
         if (rankFilter !== 'すべて' && rank !== rankFilter) return false
         if (areaFilter !== 'すべて' && !cast.areas.includes(areaFilter))
@@ -111,6 +113,8 @@ export function AdminDirectory() {
         </button>
       </div>
 
+      <AdminMembers />
+
       <FilterRow
         rankFilter={rankFilter}
         setRankFilter={setRankFilter}
@@ -126,6 +130,7 @@ export function AdminDirectory() {
             key={cast.id}
             cast={cast}
             settings={state.settings}
+            onPause={() => void setCastStatus(cast.id, 'paused')}
           />
         ))}
       </div>
@@ -430,8 +435,10 @@ function TalentDeck({
 function InternalCard({
   cast,
   settings,
+  onPause,
 }: {
   cast: CastProfile
+  onPause: () => void
   settings: ReturnType<typeof useAppStore>['state']['settings']
 }) {
   const rank = pointsToRank(cast.points, settings.rankThresholds)
@@ -486,6 +493,16 @@ function InternalCard({
             {cast.email}
           </span>
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (window.confirm(`${cast.avatarName}さんの利用を停止しますか？あとで再開できます。`))
+              onPause()
+          }}
+          className="text-xs font-semibold text-rose-700 underline underline-offset-2"
+        >
+          利用を停止する
+        </button>
       </div>
     </article>
   )

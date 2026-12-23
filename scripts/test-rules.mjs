@@ -37,9 +37,18 @@ const owner = user('boss', 'Boss@example.com')
 const reviewer = user('rev', 'rev@example.com')
 const paused = user('old', 'old@example.com')
 const fake = user('fake', 'boss@example.com', false)
-const [M, O, A, R, P, F] = [me, other, owner, reviewer, paused, fake].map((c) =>
-  c.firestore(),
-)
+const waiting = user('wait', 'wait@example.com')
+const stopped = user('stop', 'stop@example.com')
+const [M, O, A, R, P, F, W, S] = [
+  me,
+  other,
+  owner,
+  reviewer,
+  paused,
+  fake,
+  waiting,
+  stopped,
+].map((c) => c.firestore())
 const guest = env.unauthenticatedContext().firestore()
 
 const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
@@ -146,8 +155,12 @@ async function reset() {
       }),
       put('users/me', person('me@example.com')),
       put('users/other', person('other@example.com')),
-      put('casts/me', { ...cast, points: 500 }),
-      put('casts/other', cast),
+      put('casts/me', { ...cast, points: 500, utageStatus: 'active' }),
+      put('casts/wait', cast),
+      put('casts/stop', { ...cast, utageStatus: 'paused' }),
+      put('users/wait', person('wait@example.com')),
+      put('jobs/j', { title: 't' }),
+      put('casts/other', { ...cast, utageStatus: 'active' }),
       put('reports/r1', report),
       put('reports/done', { ...report, status: 'approved', pointsAwarded: 3 }),
       put('posts/p1', {
@@ -433,6 +446,65 @@ await ok('既読にする', upd(M, 'notifications/n1', { read: true }))
 await no('設定を変える', upd(M, 'settings/app', { utageInviteCode: 'y' }))
 await ok('運営が設定を変える', upd(R, 'settings/app', { utageInviteCode: 'y' }))
 
+// 承認されていない人・停止中の人
+for (const [who, db, id] of [
+  ['承認待ち', W, 'wait'],
+  ['停止中', S, 'stop'],
+]) {
+  await no(`${who}が案件を見る`, () => getDocs(collection(db, 'jobs')))
+  await no(`${who}がキャスト一覧を見る`, () => getDocs(collection(db, 'casts')))
+  await no(`${who}が掲示板を見る`, () => getDocs(collection(db, 'posts')))
+  await no(`${who}が設定を見る`, get(db, 'settings/app'))
+  await no(`${who}が投稿`, set(db, 'posts/w', { ...post, authorId: id }))
+  await no(
+    `${who}がコメント`,
+    upd(db, 'posts/p1', { comments: arrayUnion(comment(id)) }),
+  )
+  await no(
+    `${who}がレポート提出`,
+    set(db, 'reports/w', { ...report, castId: id }),
+  )
+  await no(
+    `${who}が応募`,
+    set(db, 'applications/w', {
+      jobId: 'j',
+      castId: id,
+      note: '',
+      status: 'applied',
+      createdAt: 'x',
+      updatedAt: 'x',
+    }),
+  )
+  await no(
+    `${who}がチャット`,
+    set(db, `chats/${id}/messages/m`, message(id, 'cast')),
+  )
+  await no(
+    `${who}が自分を承認`,
+    upd(db, `casts/${id}`, { utageStatus: 'active' }),
+  )
+  await no(`${who}が出勤ボーナス`, upd(db, `casts/${id}`, attend(50)))
+  await no(
+    `${who}が応援`,
+    upd(db, 'casts/other', { cheeredBy: arrayUnion(id), coins: increment(20) }),
+  )
+  await ok(`${who}が自分のプロフィールを見る`, get(db, `casts/${id}`))
+}
+await ok(
+  '承認待ちがアバター名を直す',
+  upd(W, 'casts/wait', { avatarName: 'まち' }),
+)
+await ok(
+  '承認待ちが本名と電話を入れる',
+  upd(W, 'users/wait', { realName: '佐藤', phone: '080' }),
+)
+await ok('承認済みが案件を見る', () => getDocs(collection(M, 'jobs')))
+await ok('運営が承認する', upd(R, 'casts/wait', { utageStatus: 'active' }))
+await no(
+  'キャストが他人を承認する',
+  upd(M, 'casts/wait', { utageStatus: 'active' }),
+)
+
 // 写真
 const jpg = new Uint8Array([1, 2, 3])
 const put =
@@ -440,6 +512,7 @@ const put =
   () =>
     uploadBytes(ref(c.storage(), path), jpg, { contentType })
 await ok('写真を付ける', put(me, 'evidence/me/r1/a.jpg'))
+await no('承認待ちが写真を置く', put(waiting, 'evidence/wait/r1/a.jpg'))
 await no('他人の場所に写真を置く', put(other, 'evidence/me/r1/b.jpg'))
 await no('写真以外を置く', put(me, 'evidence/me/r1/b.html', 'text/html'))
 await no('他人の写真を見る', () =>

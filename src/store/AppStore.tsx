@@ -63,12 +63,14 @@ import {
   listenChatMessages,
   listenJobs,
   listenNotifications,
+  listenOwnCast,
   listenPosts,
   listenReports,
   listenSettings,
   rejectReportDoc,
   removeReport,
   saveAdmins,
+  saveCastStatus,
   saveCheer,
   saveComment,
   saveJob,
@@ -143,6 +145,11 @@ interface AppStoreValue {
     postId: string,
     kind: keyof CommunityPost['reactions'],
   ) => void
+  /** 運営がキャストの利用を承認・停止する */
+  setCastStatus: (
+    castId: string,
+    status: CastProfile['utageStatus'],
+  ) => Promise<{ ok: boolean; message: string }>
   updateSettings: (patch: Partial<AppSettings>) => void
   setAdminUsers: (
     users: AdminUser[],
@@ -295,9 +302,30 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return unsub
   }, [live])
 
+  // 承認されたキャストと運営だけが、アプリの中身を読める（firestore.rules と同じ）
+  const canUse =
+    state.authUser?.role === 'admin' ||
+    state.casts.some(
+      (c) => c.id === state.authUser?.uid && c.utageStatus === 'active',
+    )
+
+  // 自分の承認状態を見張る。承認されたら自動で中に入り、停止されたら外に出る。
+  // 中にいる間のプロフィールは、下の listenCasts のほうで更新する
+  useEffect(() => {
+    if (!live || state.authUser?.role !== 'cast') return
+    let inside = false
+    return listenOwnCast(state.authUser.uid, (cast) => {
+      const active = cast.utageStatus === 'active'
+      if (active && inside) return
+      inside = active
+      savedCastRef.current = cast
+      setState((s) => ({ ...s, casts: [cast], currentCastId: cast.id }))
+    })
+  }, [live, state.authUser?.uid, state.authUser?.role])
+
   // Real-time Firestore listeners
   useEffect(() => {
-    if (!live || !state.authUser) return
+    if (!live || !state.authUser || !canUse) return
     const uid = state.authUser.uid
     const isAdmin = state.authUser.role === 'admin'
     const unsubs = [
@@ -366,11 +394,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       ),
     ]
     return () => unsubs.forEach((u) => u())
-  }, [live, state.authUser?.uid, state.authUser?.role])
+  }, [live, canUse, state.authUser?.uid, state.authUser?.role])
 
   // Chat thread listener
   useEffect(() => {
-    if (!live || !state.authUser) return
+    if (!live || !state.authUser || !canUse) return
     const castUid =
       state.authUser.role === 'cast'
         ? state.authUser.uid
@@ -382,7 +410,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return listenChatMessages(castUid, (chatMessages) =>
       setState((s) => ({ ...s, chatMessages })),
     )
-  }, [live, state.authUser?.uid, state.authUser?.role, state.activeChatCastId])
+  }, [
+    live,
+    canUse,
+    state.authUser?.uid,
+    state.authUser?.role,
+    state.activeChatCastId,
+  ])
 
   // キャスト本人の変更を、変わった項目だけ Firestore に保存する（本番）
   useEffect(() => {
@@ -898,6 +932,33 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [live],
   )
 
+  const setCastStatus = useCallback(
+    async (castId: string, utageStatus: CastProfile['utageStatus']) => {
+      if (live) {
+        try {
+          await saveCastStatus(castId, utageStatus)
+        } catch (err) {
+          return { ok: false, message: saveErrorMessage(err) }
+        }
+      } else {
+        setState((s) => ({
+          ...s,
+          casts: s.casts.map((c) =>
+            c.id === castId ? { ...c, utageStatus } : c,
+          ),
+        }))
+      }
+      return {
+        ok: true,
+        message:
+          utageStatus === 'active'
+            ? '利用を承認しました'
+            : '利用を停止しました',
+      }
+    },
+    [live],
+  )
+
   const createPost = useCallback(
     (title: string, body: string) => {
       const post: CommunityPost = {
@@ -1290,6 +1351,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     withdrawReport,
     approveReport,
     rejectReport,
+    setCastStatus,
     createPost,
     addComment,
     toggleReaction,

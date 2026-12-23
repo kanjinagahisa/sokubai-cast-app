@@ -32,6 +32,18 @@ service cloud.firestore {
       return isAdmin() && get(adminPath()).data.role == 'owner';
     }
 
+    // 運営が承認したキャスト（casts/{uid}.utageStatus が active）。変えられるのは運営だけ
+    function isApprovedCast() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/casts/$(request.auth.uid))
+        && get(/databases/$(database)/documents/casts/$(request.auth.uid)).data.utageStatus == 'active';
+    }
+
+    // アプリの中身を使える人。登録しただけの人は、自分のプロフィールしか見られない
+    function canUse() {
+      return isApprovedCast() || isAdmin();
+    }
+
     function changedKeys() {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
@@ -125,7 +137,7 @@ service cloud.firestore {
     }
 
     match /casts/{castId} {
-      allow read: if isSignedIn();
+      allow read: if isOwnerUid(castId) || canUse();
       allow create: if isOwnerUid(castId)
         && castFieldsOk()
         && request.resource.data.keys().hasOnly([
@@ -150,25 +162,27 @@ service cloud.firestore {
         || (isOwnerUid(castId)
             && castFieldsOk()
             && pointsOk()
+            // 承認されるまでは、アバター名だけ直せる
+            && (resource.data.utageStatus == 'active' || changedKeys().hasOnly(['avatarName']))
             && changedKeys().hasOnly([
               'avatarName', 'points', 'coins', 'unlockedPartIds', 'equipped', 'speechBubble',
               'areas', 'availability', 'loginDayIndex', 'loginStreak', 'lastLoginClaimDate',
               'attendanceCount', 'attendanceStreak', 'lastAttendanceDate']))
-        || (isSignedIn() && !isOwnerUid(castId) && cheers());
+        || (isApprovedCast() && !isOwnerUid(castId) && cheers());
       allow delete: if isAdmin();
     }
 
     // ---- 案件と応募 ----
 
     match /jobs/{jobId} {
-      allow read: if isSignedIn();
+      allow read: if canUse();
       allow create, update, delete: if isAdmin();
     }
 
     match /applications/{appId} {
       allow read: if isSignedIn()
         && (isAdmin() || resource.data.castId == request.auth.uid);
-      allow create: if isSignedIn()
+      allow create: if isApprovedCast()
         && request.resource.data.keys().hasOnly(['jobId', 'castId', 'note', 'status', 'createdAt', 'updatedAt'])
         && request.resource.data.castId == request.auth.uid
         && request.resource.data.status == 'applied'
@@ -214,7 +228,7 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow read: if isSignedIn()
         && (isAdmin() || resource.data.castId == request.auth.uid);
-      allow create: if isSignedIn() && validNewReport();
+      allow create: if isApprovedCast() && validNewReport();
       // 承認・差し戻しは運営だけ。本人は出し直し（取り消して再提出）で直す
       allow update: if isAdmin();
       // 承認待ちの間だけ、出した本人が取り消せる
@@ -255,22 +269,22 @@ service cloud.firestore {
     }
 
     match /posts/{postId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn()
+      allow read: if canUse();
+      allow create: if canUse()
         && request.resource.data.keys().hasOnly(['authorId', 'title', 'body', 'createdAt', 'reactions', 'comments'])
         && request.resource.data.authorId == request.auth.uid
         && isText(request.resource.data.title, 200)
         && isText(request.resource.data.body, 5000)
         && request.resource.data.reactions == { 'like': [], 'useful': [], 'wow': [] }
         && request.resource.data.comments == [];
-      allow update: if isAdmin() || (isSignedIn() && (reacts() || comments()));
+      allow update: if isAdmin() || (canUse() && (reacts() || comments()));
       allow delete: if isAdmin() || isOwnerUid(resource.data.authorId);
     }
 
     // ---- 設定（キャストも読む。運営の名簿は admins に分けてある） ----
 
     match /settings/{docId} {
-      allow read: if isSignedIn();
+      allow read: if canUse();
       allow write: if isAdmin();
     }
 
@@ -278,7 +292,7 @@ service cloud.firestore {
 
     match /chats/{castUid} {
       allow read: if isAdmin() || isOwnerUid(castUid);
-      allow create, update: if (isAdmin() || isOwnerUid(castUid))
+      allow create, update: if (isAdmin() || (isOwnerUid(castUid) && isApprovedCast()))
         && request.resource.data.keys().hasOnly(['castUid', 'updatedAt', 'lastMessage'])
         && request.resource.data.castUid == castUid;
 
@@ -286,7 +300,7 @@ service cloud.firestore {
         allow read: if isAdmin() || isOwnerUid(castUid);
         // 「運営」として送れるのは運営だけ
         allow create: if request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'senderName', 'body', 'createdAt'])
-          && ((isOwnerUid(castUid) && request.resource.data.senderRole == 'cast')
+          && ((isOwnerUid(castUid) && isApprovedCast() && request.resource.data.senderRole == 'cast')
               || (isAdmin() && request.resource.data.senderRole == 'admin'))
           && request.resource.data.senderId == request.auth.uid
           && isText(request.resource.data.senderName, 100)

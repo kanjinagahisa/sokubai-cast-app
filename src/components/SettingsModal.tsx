@@ -34,7 +34,7 @@ export function SettingsGearButton({ onBlue = false }: { onBlue?: boolean }) {
   )
 }
 
-function ProfileForm() {
+export function ProfileForm() {
   const { currentCast, updateProfile } = useAppStore()
   const [avatarName, setAvatarName] = useState(currentCast.avatarName)
   const [realName, setRealName] = useState(currentCast.realName)

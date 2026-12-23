@@ -17,7 +17,9 @@ export function CastRankings() {
   const [selected, setSelected] = useState<CastProfile | null>(null)
 
   const ranked = useMemo(() => {
-    let list = [...state.casts]
+    let list = state.casts.filter(
+      (c) => c.utageStatus === 'active' || c.id === state.currentCastId,
+    )
     if (area !== 'すべて') {
       list = list.filter((c) => c.areas.includes(area))
     }
@@ -26,7 +28,7 @@ export function CastRankings() {
       return b.categoryScores[filter] - a.categoryScores[filter]
     })
     return list
-  }, [state.casts, filter, area])
+  }, [state.casts, state.currentCastId, filter, area])
 
   const top3 = ranked.slice(0, 3)
   const rest = ranked.slice(3)

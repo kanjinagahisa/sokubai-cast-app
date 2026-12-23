@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { TopBar } from './components/TopBar'
 import { AppStoreProvider, useAppStore } from './store/AppStore'
+import { CastWaiting } from './views/cast/CastWaiting'
 import { CastShell } from './views/cast/CastShell'
 import { AdminShell } from './views/admin/AdminShell'
 import { LoginPreview } from './views/LoginPreview'
@@ -30,7 +31,23 @@ function SaveErrorNotice() {
 }
 
 function AppRoutes() {
-  const { state } = useAppStore()
+  const { state, isLive, currentCast } = useAppStore()
+
+  if (isLive && state.role === 'cast' && currentCast.utageStatus !== 'active') {
+    return (
+      <div className="app-shell-login min-h-screen">
+        <SaveErrorNotice />
+        {currentCast.id === 'pending' ? (
+          <p className="pt-40 text-center text-sm font-bold text-slate-500">
+            読み込んでいます…
+          </p>
+        ) : (
+          <CastWaiting />
+        )}
+      </div>
+    )
+  }
+
   const shellClass =
     state.role === 'admin'
       ? 'app-shell-biz'

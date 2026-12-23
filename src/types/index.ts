@@ -46,6 +46,7 @@ export interface CastProfile {
   categoryScores: CategoryScores
   availability: string
   nominationEligible: boolean
+  /** 利用できるのは active（運営が承認済み）だけ。paused は停止中、それ以外は承認待ち */
   utageStatus: 'registered' | 'onboarding' | 'active' | 'paused'
   dailyWageHintRank: DailyWageRank
   loginDayIndex: number

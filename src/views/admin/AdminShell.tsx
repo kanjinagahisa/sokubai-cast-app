@@ -17,7 +17,12 @@ const tabs: { id: AdminTab; label: string; icon: typeof Search }[] = [
 
 export function AdminShell() {
   const { state, setAdminTab } = useAppStore()
-  const pending = state.reports.filter((r) => r.status === 'pending').length
+  const badges: Partial<Record<AdminTab, number>> = {
+    approval: state.reports.filter((r) => r.status === 'pending').length,
+    directory: state.casts.filter(
+      (c) => c.utageStatus === 'onboarding' || c.utageStatus === 'registered',
+    ).length,
+  }
   const deck = state.clientPresentationMode && state.adminTab === 'directory'
 
   return (
@@ -48,7 +53,7 @@ export function AdminShell() {
                 >
                   <Icon className="h-4 w-4" />
                   <span className="flex-1 text-left">{tab.label}</span>
-                  {tab.id === 'approval' && pending > 0 && (
+                  {Boolean(badges[tab.id]) && (
                     <span
                       className={`rounded-full px-1.5 text-[10px] ${
                         active
@@ -56,7 +61,7 @@ export function AdminShell() {
                           : 'bg-[var(--color-biz-accent-light)] text-[#6B5428]'
                       }`}
                     >
-                      {pending}
+                      {badges[tab.id]}
                     </span>
                   )}
                 </button>
@@ -81,7 +86,7 @@ export function AdminShell() {
                 }`}
               >
                 {tab.label}
-                {tab.id === 'approval' && pending > 0 ? ` (${pending})` : ''}
+                {badges[tab.id] ? ` (${badges[tab.id]})` : ''}
               </button>
             ))}
           </div>

@@ -132,6 +132,45 @@ export async function saveCheer(targetId: string, uid: string): Promise<void> {
   })
 }
 
+/** 自分の公開プロフィールと本名などだけを読む。承認前の人は、これしか読めない */
+export function listenOwnCast(
+  uid: string,
+  onData: (cast: CastProfile) => void,
+): Unsubscribe {
+  const db = requireDb()
+  let profile: PublicProfile | undefined
+  let person: Partial<PrivateProfile> | undefined
+  const emit = () => {
+    if (!profile || !person) return
+    onData({
+      id: uid,
+      ...profile,
+      realName: person.realName ?? '',
+      email: person.email ?? '',
+      phone: person.phone ?? '',
+    })
+  }
+  const unsubs = [
+    onSnapshot(doc(db, 'casts', uid), (d) => {
+      profile = d.data() as PublicProfile | undefined
+      emit()
+    }),
+    onSnapshot(doc(db, 'users', uid), (d) => {
+      person = (d.data() ?? {}) as Partial<PrivateProfile>
+      emit()
+    }),
+  ]
+  return () => unsubs.forEach((u) => u())
+}
+
+/** 運営がキャストの利用を承認・停止する */
+export async function saveCastStatus(
+  id: string,
+  utageStatus: CastProfile['utageStatus'],
+): Promise<void> {
+  await updateDoc(doc(requireDb(), 'casts', id), { utageStatus })
+}
+
 /** 公開プロフィールと、読める範囲の本名・電話・メールを合わせて渡す */
 export function listenCasts(
   uid: string,

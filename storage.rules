@@ -18,6 +18,7 @@ service firebase.storage {
         && (request.auth.uid == castId || isAdmin());
       allow create: if request.auth != null
         && request.auth.uid == castId
+        && firestore.get(/databases/(default)/documents/casts/$(castId)).data.utageStatus == 'active'
         && request.resource.contentType == 'image/jpeg'
         && request.resource.size < 5 * 1024 * 1024;
       // 本人が消せるのは、レポートを取り消したときか承認待ちの間だけ
