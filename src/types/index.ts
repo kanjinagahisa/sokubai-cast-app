@@ -88,7 +88,8 @@ export interface PerformanceReport {
   metrics: ProductivityMetrics
   estimatedDailyPoints: number
   notes: string
-  evidenceLabel: string | null
+  /** イベント画像の保存先（lib/reportPhotos.ts）。画像がない古いレポートにはない */
+  photoPaths?: string[]
   status: ReportStatus
   rejectReason: string | null
   pointsAwarded: number

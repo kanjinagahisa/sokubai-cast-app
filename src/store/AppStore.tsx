@@ -9,6 +9,11 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
+import {
+  clearDemoPhotos,
+  saveReportPhotos,
+  type ReportPhoto,
+} from '../lib/reportPhotos'
 import type {
   AdminTab,
   AdminUser,
@@ -107,8 +112,8 @@ interface AppStoreValue {
     category: ProductCategory
     metrics: ProductivityMetrics
     notes: string
-    evidenceLabel: string | null
-  }) => void
+    photos: ReportPhoto[]
+  }) => Promise<{ ok: boolean; message: string }>
   approveReport: (reportId: string) => void
   rejectReport: (reportId: string, reason: string) => void
   createPost: (title: string, body: string) => void
@@ -657,14 +662,27 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const submitReport = useCallback(
-    (input: {
+    async (input: {
       date: string
       venue: string
       category: ProductCategory
       metrics: ProductivityMetrics
       notes: string
-      evidenceLabel: string | null
+      photos: ReportPhoto[]
     }) => {
+      const id = uid('rep')
+      const castId = state.currentCastId
+      let photoPaths: string[]
+      try {
+        // 画像が保存できてからレポートを出す（画像だけ欠けたレポートを作らない）
+        photoPaths = await saveReportPhotos(castId, id, input.photos)
+      } catch {
+        return {
+          ok: false,
+          message:
+            '画像を保存できなかったため、まだ提出していません。通信を確認して、もう一度お試しください。',
+        }
+      }
       setState((s) => {
         const estimated = calculateDailyProductivityPoints(
           input.metrics,
@@ -672,8 +690,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         )
         const totalCount = sumMetricCounts(input.metrics)
         const report: PerformanceReport = {
-          id: uid('rep'),
-          castId: s.currentCastId,
+          id,
+          castId,
           date: input.date,
           venue: input.venue,
           category: input.category,
@@ -681,7 +699,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           metrics: input.metrics,
           estimatedDailyPoints: estimated,
           notes: input.notes,
-          evidenceLabel: input.evidenceLabel,
+          photoPaths,
           status: 'pending',
           rejectReason: null,
           pointsAwarded: 0,
@@ -702,8 +720,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (live) void saveReport(report).catch(() => undefined)
         return { ...s, reports: [report, ...s.reports] }
       })
+      return { ok: true, message: 'レポートを提出しました' }
     },
-    [live],
+    [live, state.currentCastId],
   )
 
   const approveReport = useCallback(
@@ -856,6 +875,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const resetDemo = useCallback(() => {
     if (live) return
+    void clearDemoPhotos().catch(() => undefined)
     setState(resetState())
   }, [live])
 

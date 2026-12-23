@@ -5,6 +5,7 @@ import {
   formatPoints,
   wageRankThresholdLabel,
 } from '../../lib/ranks'
+import { ReportPhotoList } from '../../components/ReportPhotos'
 import { useAppStore } from '../../store/AppStore'
 import type { FraudAlert, PerformanceReport } from '../../types'
 
@@ -106,11 +107,7 @@ export function AdminApproval() {
                 {report.notes && (
                   <p className="mt-1 text-xs text-slate-500">{report.notes}</p>
                 )}
-                {report.evidenceLabel && (
-                  <p className="mt-1 text-xs font-medium text-teal-700">
-                    添付: {report.evidenceLabel}
-                  </p>
-                )}
+                <ReportPhotoList paths={report.photoPaths} />
                 {report.fraudAlerts.length > 0 && (
                   <div className="mt-3 space-y-2">
                     {report.fraudAlerts.map((alert, idx) => (
@@ -259,7 +256,7 @@ function RejectModal({
           onChange={(e) => setReason(e.target.value)}
           rows={4}
           className="field mt-3"
-          placeholder="例: 件数の根拠画像を添付のうえ再提出してください"
+          placeholder="例: イベント画像を付けのうえ再提出してください"
         />
         <div className="mt-4 flex justify-end gap-2">
           <button

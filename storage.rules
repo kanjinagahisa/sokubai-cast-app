@@ -1,0 +1,20 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // 実績レポートのイベント画像。見られるのは本人と運営だけ
+    match /evidence/{castId}/{reportId}/{file} {
+      allow read: if request.auth != null
+        && (request.auth.uid == castId || isAdmin());
+      allow create: if request.auth != null
+        && request.auth.uid == castId
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size < 5 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Paperclip, Send } from 'lucide-react'
+import { Send } from 'lucide-react'
 import {
   CATEGORIES,
   PRODUCTIVITY_METRIC_LABELS,
@@ -8,7 +8,12 @@ import {
   formatPoints,
   wageRankThresholdLabel,
 } from '../../lib/ranks'
-import { PageTitle } from '../../components/WaParts'
+import {
+  ReportPhotoList,
+  ReportPhotoPicker,
+} from '../../components/ReportPhotos'
+import { PageTitle, useToast } from '../../components/WaParts'
+import type { ReportPhoto } from '../../lib/reportPhotos'
 import { useAppStore } from '../../store/AppStore'
 import type {
   ProductCategory,
@@ -30,13 +35,17 @@ export function CastReports() {
   const myReports = state.reports.filter((r) => r.castId === currentCast.id)
   const weights = state.settings.productivityWeights
 
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(() =>
+    // 世界標準時だと朝9時まで前の日になるので、端末の日付を使う
+    new Date().toLocaleDateString('sv-SE'),
+  )
   const [venue, setVenue] = useState('ゆめタウン博多')
   const [category, setCategory] = useState<ProductCategory>('食品・飲料')
   const [metrics, setMetrics] = useState<ProductivityMetrics>(emptyMetrics)
   const [notes, setNotes] = useState('')
-  const [evidence, setEvidence] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [photos, setPhotos] = useState<ReportPhoto[]>([])
+  const [sending, setSending] = useState(false)
+  const [toastView, showToast] = useToast()
 
   const estimated = useMemo(
     () => calculateDailyProductivityPoints(metrics, weights),
@@ -51,23 +60,29 @@ export function CastReports() {
     setMetrics((m) => ({ ...m, [key]: Math.max(0, value) }))
   }
 
-  function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    submitReport({
+    if (sending) return
+    setSending(true)
+    const result = await submitReport({
       date,
       venue,
       category,
       metrics,
       notes,
-      evidenceLabel: evidence,
+      photos,
     })
-    setNotes('')
-    setEvidence(null)
-    setMetrics(emptyMetrics())
-    setToast(
-      `レポートを提出しました（試算 ${formatPoints(estimated)} pt / 日当ランク見込 ${wageRank}）。承認キューに追加されます。`,
+    setSending(false)
+    if (result.ok) {
+      setNotes('')
+      setPhotos([])
+      setMetrics(emptyMetrics())
+    }
+    showToast(
+      result.ok
+        ? `${result.message}（試算 ${formatPoints(estimated)} pt / 日当ランク見込 ${wageRank}）。運営の承認をお待ちください。`
+        : result.message,
     )
-    window.setTimeout(() => setToast(null), 3200)
   }
 
   return (
@@ -118,29 +133,31 @@ export function CastReports() {
             生産性指標（件数）
           </p>
           <div className="space-y-2">
-            {(Object.keys(PRODUCTIVITY_METRIC_LABELS) as (keyof ProductivityMetrics)[]).map(
-              (key) => (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-2"
-                >
-                  <label className="min-w-0 flex-1 text-[11px] font-medium text-slate-600">
-                    {PRODUCTIVITY_METRIC_LABELS[key]}
-                    <span className="ml-1 text-orange-600">
-                      ×{formatPoints(weights[key])}pt
-                    </span>
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={metrics[key]}
-                    onChange={(e) => setMetric(key, Number(e.target.value))}
-                    className="field !w-20 !py-1.5 text-right"
-                  />
-                </div>
-              ),
-            )}
+            {(
+              Object.keys(
+                PRODUCTIVITY_METRIC_LABELS,
+              ) as (keyof ProductivityMetrics)[]
+            ).map((key) => (
+              <div
+                key={key}
+                className="flex items-center justify-between gap-2"
+              >
+                <label className="min-w-0 flex-1 text-[11px] font-medium text-slate-600">
+                  {PRODUCTIVITY_METRIC_LABELS[key]}
+                  <span className="ml-1 text-orange-600">
+                    ×{formatPoints(weights[key])}pt
+                  </span>
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={metrics[key]}
+                  onChange={(e) => setMetric(key, Number(e.target.value))}
+                  className="field !w-20 !py-1.5 text-right"
+                />
+              </div>
+            ))}
           </div>
           <p className="mt-2 text-[10px] text-slate-400">
             ※「定期便・サブスク 5pt」は採用していません
@@ -148,20 +165,26 @@ export function CastReports() {
         </div>
 
         <div className="wa-estimate">
-          <p className="text-xs font-semibold text-[var(--color-cast-muted)]">ポイント自動試算</p>
+          <p className="text-xs font-semibold text-[var(--color-cast-muted)]">
+            ポイント自動試算
+          </p>
           <p className="font-numeric mt-0.5 text-3xl font-black text-[var(--color-cast-text)]">
             {formatPoints(estimated)}{' '}
-            <span className="text-base font-bold text-[var(--color-cast-primary-dark)]">pt</span>
+            <span className="text-base font-bold text-[var(--color-cast-primary-dark)]">
+              pt
+            </span>
           </p>
           <p className="mt-1 text-xs text-[var(--color-cast-text)]">
             日当ランク見込:{' '}
-            <span className="font-bold text-[var(--color-cast-secondary)]">{wageRank}</span>
-            （{wageRankThresholdLabel(
+            <span className="font-bold text-[var(--color-cast-secondary)]">
+              {wageRank}
+            </span>
+            （
+            {wageRankThresholdLabel(
               wageRank,
               state.settings.dailyWagePointThresholds,
             )}
-            ／ ¥
-            {state.settings.dailyWageLadder[wageRank].toLocaleString()}）
+            ／ ¥{state.settings.dailyWageLadder[wageRank].toLocaleString()}）
           </p>
         </div>
 
@@ -174,44 +197,35 @@ export function CastReports() {
             placeholder="声かけの工夫、課題など"
           />
         </Field>
-        <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() =>
-              setEvidence(`evidence_${Date.now().toString(36)}.jpg`)
-            }
-            className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700"
-          >
-            <Paperclip className="h-3.5 w-3.5" />
-            {evidence ? evidence : '証拠画像を添付（デモ）'}
-          </button>
-          <button
-            type="submit"
-            className="btn-cast-primary"
-          >
-            <Send className="h-4 w-4" />
-            提出する
-          </button>
+        <div>
+          <p className="mb-1 text-xs font-semibold text-slate-600">
+            イベント画像
+          </p>
+          <ReportPhotoPicker photos={photos} onChange={setPhotos} />
         </div>
+        <button
+          type="submit"
+          disabled={sending}
+          className="btn-cast-primary w-full disabled:opacity-60"
+        >
+          <Send className="h-4 w-4" />
+          {sending ? '提出しています…' : '提出する'}
+        </button>
       </form>
 
       <section>
-        <h2 className="wa-heading">
-          提出履歴
-        </h2>
+        <h2 className="wa-heading">提出履歴</h2>
         <ul className="space-y-2">
           {myReports.map((report) => (
-            <li
-              key={report.id}
-              className="wa-paper p-3"
-            >
+            <li key={report.id} className="wa-paper p-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="text-sm font-bold text-slate-900">
                     {report.venue} ・ {report.category}
                   </p>
                   <p className="text-xs text-slate-500">
-                    {report.date} ・ 試算 {formatPoints(report.estimatedDailyPoints)} pt
+                    {report.date} ・ 試算{' '}
+                    {formatPoints(report.estimatedDailyPoints)} pt
                     {report.pointsAwarded > 0
                       ? ` ・ 確定 +${formatPoints(report.pointsAwarded)} pt`
                       : ''}
@@ -225,6 +239,7 @@ export function CastReports() {
               {report.notes && (
                 <p className="mt-2 text-xs text-slate-600">{report.notes}</p>
               )}
+              <ReportPhotoList paths={report.photoPaths} />
               {report.rejectReason && (
                 <p className="mt-2 rounded-lg bg-rose-50 px-2 py-1.5 text-xs text-rose-700">
                   差し戻し理由: {report.rejectReason}
@@ -240,22 +255,12 @@ export function CastReports() {
         </ul>
       </section>
 
-      {toast && (
-        <div className="wa-toast" role="status">
-          {toast}
-        </div>
-      )}
+      {toastView}
     </div>
   )
 }
 
-function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
       <span className="mb-1 block text-xs font-semibold text-slate-600">

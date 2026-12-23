@@ -403,7 +403,6 @@ const reports: PerformanceReport[] = [
       officialLineValidRegs: 14,
     },
     notes: '試食コーナーで声かけ改善。',
-    evidenceLabel: '現場写真_031.jpg',
     status: 'pending',
     rejectReason: null,
     fraudAlerts: [],
@@ -424,7 +423,6 @@ const reports: PerformanceReport[] = [
       officialLineValidRegs: 28,
     },
     notes: 'QR読取が短時間で急増。',
-    evidenceLabel: null,
     status: 'pending',
     rejectReason: null,
     fraudAlerts: [
@@ -456,7 +454,6 @@ const reports: PerformanceReport[] = [
       officialLineValidRegs: 8,
     },
     notes: 'キャリアブース併設。',
-    evidenceLabel: 'evidence_gadget.png',
     status: 'pending',
     rejectReason: null,
     fraudAlerts: [
@@ -483,7 +480,6 @@ const reports: PerformanceReport[] = [
       officialLineValidRegs: 10,
     },
     notes: '初単独。',
-    evidenceLabel: null,
     status: 'approved',
     rejectReason: null,
     pointsAwarded: 31,
@@ -506,7 +502,6 @@ const reports: PerformanceReport[] = [
       officialLineValidRegs: 4,
     },
     notes: 'カウント定義の確認が必要。',
-    evidenceLabel: null,
     status: 'rejected',
     rejectReason: '獲得数の定義を再確認のうえ再提出してください。',
     fraudAlerts: [
@@ -533,7 +528,6 @@ const reports: PerformanceReport[] = [
       officialLineValidRegs: 16,
     },
     notes: '通信プラン相談の導線がスムーズ。',
-    evidenceLabel: '案内記録.pdf',
     status: 'approved',
     rejectReason: null,
     pointsAwarded: 54.2,

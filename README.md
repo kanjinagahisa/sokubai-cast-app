@@ -40,6 +40,7 @@ cp .env.example .env
 - `VITE_FIREBASE_APP_ID`
 
 Firebase Console で Email/Password と Google ログインを有効化し、`firestore.rules` をデプロイしてください。
+実績レポートのイベント画像は Firebase Storage に保存します。Console で Storage を有効にし、`storage.rules` もデプロイしてください。
 
 ## ビルド
 

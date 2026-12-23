@@ -180,10 +180,12 @@
   }
   .wa-report-form > .wa-estimate {
     grid-area: 5 / 2;
+    align-self: start;
   }
   .wa-report-form > :last-child {
-    grid-area: 5 / 1;
-    align-self: end;
+    grid-area: 6 / 1 / auto / -1;
+    justify-self: center;
+    width: min(100%, 420px);
   }
 
   /* コミュ：切り替えを左に縦に並べ、投稿や案件は2列 */
