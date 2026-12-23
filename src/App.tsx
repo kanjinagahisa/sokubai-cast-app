@@ -1,8 +1,33 @@
+import { useEffect, useState } from 'react'
 import { TopBar } from './components/TopBar'
 import { AppStoreProvider, useAppStore } from './store/AppStore'
 import { CastShell } from './views/cast/CastShell'
 import { AdminShell } from './views/admin/AdminShell'
 import { LoginPreview } from './views/LoginPreview'
+
+/** 裏で行う保存（着せ替え・コインなど）が失敗したときのお知らせ */
+function SaveErrorNotice() {
+  const [failures, setFailures] = useState(0)
+  useEffect(() => {
+    const onError = () => setFailures((n) => n + 1)
+    window.addEventListener('sokubai:save-error', onError)
+    return () => window.removeEventListener('sokubai:save-error', onError)
+  }, [])
+  useEffect(() => {
+    if (!failures) return
+    const t = window.setTimeout(() => setFailures(0), 6000)
+    return () => window.clearTimeout(t)
+  }, [failures])
+  if (!failures) return null
+  return (
+    <p
+      role="alert"
+      className="fixed inset-x-4 bottom-4 z-[80] mx-auto max-w-md rounded-2xl bg-slate-900 px-4 py-3 text-center text-sm font-bold text-white shadow-elevated"
+    >
+      保存できなかったため、元に戻しました。もう一度お試しください。
+    </p>
+  )
+}
 
 function AppRoutes() {
   const { state } = useAppStore()
@@ -16,6 +41,7 @@ function AppRoutes() {
   return (
     <div className={`${shellClass} min-h-screen`}>
       <TopBar />
+      <SaveErrorNotice />
       {state.role === 'cast' && <CastShell />}
       {state.role === 'admin' && <AdminShell />}
       {state.role === 'login' && <LoginPreview />}

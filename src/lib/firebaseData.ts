@@ -1,14 +1,18 @@
 import {
   addDoc,
+  arrayRemove,
+  arrayUnion,
   deleteDoc,
   collection,
   doc,
   getDoc,
   getDocs,
+  increment,
   limit,
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   setDoc,
   updateDoc,
   where,
@@ -16,10 +20,13 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore'
 import type {
+  AdminUser,
   AppNotification,
   AppSettings,
   CastProfile,
+  CategoryScores,
   ChatMessage,
+  CommunityComment,
   CommunityPost,
   JobApplication,
   JobPosting,
@@ -29,38 +36,50 @@ import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
 import { SAMPLE_JOBS } from '../data/sampleJobs'
 import { requireDb } from './firebase'
 
-function stripUndefined<T extends Record<string, unknown>>(obj: T): T {
-  const next = { ...obj }
-  for (const key of Object.keys(next)) {
-    if (next[key] === undefined) delete next[key]
-  }
-  return next
+/** はじめの得意度。firestore.rules にも同じ数字がある（変えるときは両方直す） */
+const STARTING_SCORES: CategoryScores = {
+  '食品・飲料': 40,
+  '健康グッズ': 35,
+  '美容・コスメ': 30,
+  '家電・ガジェット': 25,
+  'サービス案内': 35,
 }
 
-export function defaultCastProfile(
+/** 本人と運営だけが読める情報。users/{uid} に置き、公開プロフィールには書かない */
+type PrivateProfile = Pick<CastProfile, 'realName' | 'email' | 'phone'>
+type PublicProfile = Omit<CastProfile, 'id' | keyof PrivateProfile>
+
+/** 本人が自分で変えられる項目（firestore.rules と同じ） */
+const OWN_FIELDS = [
+  'avatarName',
+  'unlockedPartIds',
+  'equipped',
+  'speechBubble',
+  'areas',
+  'availability',
+  'loginDayIndex',
+  'loginStreak',
+  'lastLoginClaimDate',
+  'attendanceCount',
+  'attendanceStreak',
+  'lastAttendanceDate',
+] as const satisfies readonly (keyof PublicProfile)[]
+
+export async function ensureCastProfile(
   uid: string,
-  email: string,
-  displayName: string,
-): CastProfile {
-  return {
-    id: uid,
-    avatarName: displayName || email.split('@')[0] || '新人キャスト',
-    realName: displayName || '',
-    email,
-    phone: '',
+  avatarName: string,
+): Promise<void> {
+  const ref = doc(requireDb(), 'casts', uid)
+  if ((await getDoc(ref)).exists()) return
+  const profile: PublicProfile = {
+    avatarName: avatarName || '新人キャスト',
     points: 0,
     coins: 100,
     unlockedPartIds: initialMobageIds(),
     equipped: defaultLoadout(),
     speechBubble: 'よろしくね！',
     areas: ['福岡'],
-    categoryScores: {
-      '食品・飲料': 40,
-      '健康グッズ': 35,
-      '美容・コスメ': 30,
-      '家電・ガジェット': 25,
-      'サービス案内': 35,
-    },
+    categoryScores: STARTING_SCORES,
     availability: '週末中心',
     nominationEligible: false,
     utageStatus: 'onboarding',
@@ -73,53 +92,102 @@ export function defaultCastProfile(
     lastAttendanceDate: null,
     cheeredBy: [],
   }
+  await setDoc(ref, profile)
 }
 
-export async function ensureCastProfile(
-  uid: string,
-  email: string,
-  displayName: string,
-): Promise<CastProfile> {
-  const db = requireDb()
-  const ref = doc(db, 'casts', uid)
-  const existing = await getDoc(ref)
-  if (existing.exists()) {
-    return { id: uid, ...(existing.data() as Omit<CastProfile, 'id'>) }
+/** 自分のプロフィールの、変わった項目だけを保存する。
+ *  コインとPtは増減で送り、同時に運営が承認したPtなどを消さないようにする */
+export async function saveOwnCastChanges(
+  before: CastProfile,
+  after: CastProfile,
+): Promise<void> {
+  const patch: Record<string, unknown> = {}
+  for (const key of OWN_FIELDS) {
+    if (JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+      patch[key] = after[key]
   }
-  const profile = defaultCastProfile(uid, email, displayName)
-  const { id: _id, ...rest } = profile
-  void _id
-  await setDoc(ref, stripUndefined(rest as unknown as Record<string, unknown>))
-  return profile
+  for (const key of ['coins', 'points'] as const) {
+    const delta = after[key] - before[key]
+    if (delta !== 0) patch[key] = increment(Math.round(delta * 10) / 10)
+  }
+  if (Object.keys(patch).length === 0) return
+  await updateDoc(doc(requireDb(), 'casts', after.id), patch)
 }
 
-export async function upsertCastProfile(cast: CastProfile): Promise<void> {
-  const db = requireDb()
-  const { id, ...rest } = cast
-  await setDoc(
-    doc(db, 'casts', id),
-    stripUndefined(rest as unknown as Record<string, unknown>),
-    { merge: true },
-  )
+export async function savePrivateProfile(
+  uid: string,
+  patch: { realName: string; phone: string },
+): Promise<void> {
+  await updateDoc(doc(requireDb(), 'users', uid), {
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  })
 }
 
+/** ほかのキャストを応援する。相手に20コインと応援1件が入る（自分の10コインは本人の保存で入る） */
+export async function saveCheer(targetId: string, uid: string): Promise<void> {
+  await updateDoc(doc(requireDb(), 'casts', targetId), {
+    cheeredBy: arrayUnion(uid),
+    coins: increment(20),
+  })
+}
+
+/** 公開プロフィールと、読める範囲の本名・電話・メールを合わせて渡す */
 export function listenCasts(
+  uid: string,
+  isAdmin: boolean,
   onData: (casts: CastProfile[]) => void,
   onError?: (message: string) => void,
 ): Unsubscribe {
   const db = requireDb()
-  return onSnapshot(
+  let casts: ({ id: string } & PublicProfile)[] | null = null
+  const people = new Map<string, Partial<PrivateProfile>>()
+  const emit = () => {
+    if (!casts) return
+    onData(
+      casts.map((cast) => ({
+        ...cast,
+        realName: people.get(cast.id)?.realName ?? '',
+        email: people.get(cast.id)?.email ?? '',
+        phone: people.get(cast.id)?.phone ?? '',
+      })),
+    )
+  }
+  const fail = (err: Error) => onError?.(err.message)
+  const unsubCasts = onSnapshot(
     collection(db, 'casts'),
     (snap) => {
-      onData(
-        snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<CastProfile, 'id'>),
-        })),
-      )
+      casts = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as PublicProfile),
+      }))
+      emit()
     },
-    (err) => onError?.(err.message),
+    fail,
   )
+  const unsubPeople = isAdmin
+    ? onSnapshot(
+        collection(db, 'users'),
+        (snap) => {
+          people.clear()
+          for (const d of snap.docs)
+            people.set(d.id, d.data() as Partial<PrivateProfile>)
+          emit()
+        },
+        fail,
+      )
+    : onSnapshot(
+        doc(db, 'users', uid),
+        (d) => {
+          people.set(uid, (d.data() ?? {}) as Partial<PrivateProfile>)
+          emit()
+        },
+        fail,
+      )
+  return () => {
+    unsubCasts()
+    unsubPeople()
+  }
 }
 
 export function listenJobs(
@@ -273,12 +341,50 @@ export async function removeReport(id: string): Promise<void> {
   await deleteDoc(doc(requireDb(), 'reports', id))
 }
 
-export async function patchReport(
+/** 承認して、Pt・得意度・日当ランクをキャストに反映する。
+ *  途中で止まって片方だけ保存されたり、二重に承認されたりしないよう、まとめて行う */
+export async function approveReportDoc(
   id: string,
-  patch: Partial<PerformanceReport>,
+  patch: Pick<
+    PerformanceReport,
+    'status' | 'pointsAwarded' | 'estimatedDailyPoints' | 'dailyWageRank'
+  >,
+  scoreGain: number,
 ): Promise<void> {
   const db = requireDb()
-  await updateDoc(doc(db, 'reports', id), patch)
+  await runTransaction(db, async (tx) => {
+    const reportRef = doc(db, 'reports', id)
+    const report = (await tx.get(reportRef)).data() as
+      | PerformanceReport
+      | undefined
+    if (!report || report.status !== 'pending')
+      throw new Error('このレポートは、もう承認待ちではありません')
+    const castRef = doc(db, 'casts', report.castId)
+    const cast = (await tx.get(castRef)).data() as PublicProfile | undefined
+    if (!cast) throw new Error('キャストが見つかりません')
+    tx.update(reportRef, patch)
+    tx.update(castRef, {
+      points: Math.round((cast.points + patch.pointsAwarded) * 10) / 10,
+      categoryScores: {
+        ...cast.categoryScores,
+        [report.category]: Math.min(
+          100,
+          cast.categoryScores[report.category] + scoreGain,
+        ),
+      },
+      dailyWageHintRank: patch.dailyWageRank,
+    })
+  })
+}
+
+export async function rejectReportDoc(
+  id: string,
+  rejectReason: string,
+): Promise<void> {
+  await updateDoc(doc(requireDb(), 'reports', id), {
+    status: 'rejected',
+    rejectReason,
+  })
 }
 
 export function listenPosts(
@@ -306,6 +412,26 @@ export async function savePost(post: CommunityPost): Promise<void> {
   await setDoc(doc(db, 'posts', id), rest)
 }
 
+export async function saveComment(
+  postId: string,
+  comment: CommunityComment,
+): Promise<void> {
+  await updateDoc(doc(requireDb(), 'posts', postId), {
+    comments: arrayUnion(comment),
+  })
+}
+
+export async function saveReaction(
+  postId: string,
+  kind: keyof CommunityPost['reactions'],
+  uid: string,
+  on: boolean,
+): Promise<void> {
+  await updateDoc(doc(requireDb(), 'posts', postId), {
+    [`reactions.${kind}`]: on ? arrayUnion(uid) : arrayRemove(uid),
+  })
+}
+
 export function listenSettings(
   onData: (settings: AppSettings) => void,
   onError?: (message: string) => void,
@@ -320,9 +446,55 @@ export function listenSettings(
   )
 }
 
+/** 運営の名簿はキャストに見せないので、設定には書かず admins に分ける */
 export async function saveSettingsDoc(settings: AppSettings): Promise<void> {
+  const { adminUsers: _adminUsers, ...rest } = settings
+  void _adminUsers
+  await setDoc(doc(requireDb(), 'settings', 'app'), rest)
+}
+
+export function listenAdmins(
+  onData: (users: AdminUser[]) => void,
+  onError?: (message: string) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(requireDb(), 'admins'),
+    (snap) => {
+      onData(
+        snap.docs.map((d) => ({
+          id: d.id,
+          email: d.id,
+          displayName: (d.data().displayName as string) || d.id,
+          role: d.data().role as AdminUser['role'],
+          active: d.data().active === true,
+        })),
+      )
+    },
+    (err) => onError?.(err.message),
+  )
+}
+
+/** 名簿の変わった人だけを保存する */
+export async function saveAdmins(
+  before: AdminUser[],
+  after: AdminUser[],
+): Promise<void> {
   const db = requireDb()
-  await setDoc(doc(db, 'settings', 'app'), settings, { merge: true })
+  const batch = writeBatch(db)
+  const ref = (u: AdminUser) => doc(db, 'admins', u.email.toLowerCase())
+  for (const u of after) {
+    const old = before.find((b) => b.id === u.id)
+    if (old && JSON.stringify(old) === JSON.stringify(u)) continue
+    batch.set(ref(u), {
+      displayName: u.displayName,
+      role: u.role,
+      active: u.active,
+    })
+  }
+  for (const u of before) {
+    if (!after.some((a) => a.id === u.id)) batch.delete(ref(u))
+  }
+  await batch.commit()
 }
 
 export function listenNotifications(
@@ -332,17 +504,16 @@ export function listenNotifications(
 ): Unsubscribe {
   const db = requireDb()
   return onSnapshot(
-    query(
-      collection(db, 'notifications'),
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc'),
-    ),
+    query(collection(db, 'notifications'), where('userId', '==', userId)),
     (snap) => {
       onData(
-        snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<AppNotification, 'id'>),
-        })),
+        snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<AppNotification, 'id'>),
+          }))
+          // 並べ替えはここで行う（Firestoreの索引を別に作らなくて済む）
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       )
     },
     (err) => onError?.(err.message),

@@ -69,8 +69,8 @@ export function LoginPreview() {
           {isFirebaseConfigured ? (
             <>
               <p className="text-sm text-slate-600">
-                Firebase Auth でログインしてください。新規登録はデフォルトでキャスト、
-                管理者許可リストのメールは管理者として入れます。
+                キャストの方は、メールで新規登録するか、Googleでログインしてください。
+                運営の方は、登録済みのGoogleアカウントでログインしてください。
               </p>
 
               <div className="flex gap-2">
@@ -102,10 +102,12 @@ export function LoginPreview() {
                 {mode === 'signup' && (
                   <label className="block">
                     <span className="text-xs font-semibold text-slate-600">
-                      表示名
+                      アバター名（ほかのキャストにも見えます）
                     </span>
                     <input
                       className="field mt-1"
+                      required
+                      maxLength={20}
                       value={displayName}
                       onChange={(e) => setDisplayName(e.target.value)}
                       placeholder="はるぴよ"

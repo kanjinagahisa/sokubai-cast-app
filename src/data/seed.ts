@@ -582,7 +582,7 @@ export function createSeedState(): AppState {
     castTab: 'home',
     adminTab: 'directory',
     clientPresentationMode: false,
-    demoAdminEmail: 'kanjinagahisa@gmail.com',
+    demoAdminEmail: 'owner@example.com',
     lastGacha: null,
     settingsModalOpen: false,
     authUser: null,

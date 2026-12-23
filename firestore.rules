@@ -1,128 +1,311 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    // ---- 共通 ----
+
     function isSignedIn() {
       return request.auth != null;
-    }
-
-    function userDoc() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function hasUserDoc() {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid));
-    }
-
-    // Role lives in users/{uid}.role — 'cast' | 'admin'
-    function isAdmin() {
-      return hasUserDoc() && userDoc().role == 'admin';
-    }
-
-    function isCast() {
-      return hasUserDoc() && userDoc().role == 'cast';
     }
 
     function isOwnerUid(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
 
-    // Auth profile / role document
+    // 運営かどうかは admins/{メールアドレス（小文字）} にあるかで決める。
+    // メールの持ち主だと確認できた人（Googleログインなど）だけが対象。
+    // 最初の1人は Firebase Console で手で登録する（README参照）
+    function adminPath() {
+      return /databases/$(database)/documents/admins/$(request.auth.token.email.lower());
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn()
+        && request.auth.token.get('email_verified', false) == true
+        && request.auth.token.get('email', '') != '';
+    }
+
+    function isAdmin() {
+      return hasVerifiedEmail() && exists(adminPath()) && get(adminPath()).data.active == true;
+    }
+
+    function isOwnerAdmin() {
+      return isAdmin() && get(adminPath()).data.role == 'owner';
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function isText(value, max) {
+      return value is string && value.size() <= max;
+    }
+
+    // ---- 運営の名簿 ----
+
+    match /admins/{email} {
+      allow get: if isAdmin()
+        || (hasVerifiedEmail() && request.auth.token.email.lower() == email);
+      allow list: if isAdmin();
+      // 変えられるのは owner だけ。自分自身は変えられない（全員が締め出されるのを防ぐ）
+      allow create, update: if isOwnerAdmin()
+        && email != request.auth.token.email.lower()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'active'])
+        && isText(request.resource.data.displayName, 100)
+        && request.resource.data.role in ['owner', 'admin', 'reviewer']
+        && request.resource.data.active is bool;
+      allow delete: if isOwnerAdmin() && email != request.auth.token.email.lower();
+    }
+
+    // ---- 本名・電話・メール（本人と運営だけ） ----
+
+    function validUser() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['email', 'realName', 'phone', 'createdAt', 'updatedAt'])
+        && d.email == request.auth.token.email
+        && isText(d.realName, 60)
+        && isText(d.phone, 30);
+    }
+
     match /users/{userId} {
-      allow read: if isSignedIn() && (isOwnerUid(userId) || isAdmin());
-      allow create: if isOwnerUid(userId)
-        && request.resource.data.role in ['cast', 'admin']
-        && request.resource.data.keys().hasAll(['email', 'role', 'displayName', 'createdAt']);
-      // Casts may update own non-role fields; admins may update any user
-      allow update: if isAdmin()
-        || (isOwnerUid(userId)
-            && request.resource.data.role == resource.data.role);
+      allow read: if isOwnerUid(userId) || isAdmin();
+      allow create: if isOwnerUid(userId) && validUser();
+      allow update: if isOwnerUid(userId) && validUser()
+        && changedKeys().hasOnly(['email', 'realName', 'phone', 'updatedAt']);
       allow delete: if isAdmin();
     }
 
-    // Cast public profiles (radar scores, rank, area, bio, avatar, etc.)
+    // ---- キャストの公開プロフィール（ほかのキャストにも見える） ----
+
+    function castFieldsOk() {
+      let d = request.resource.data;
+      return isText(d.avatarName, 20)
+        && d.avatarName.size() > 0
+        && isText(d.speechBubble, 40)
+        && isText(d.availability, 100)
+        && d.areas is list && d.areas.size() <= 10
+        && d.coins is number && d.coins >= 0
+        && d.unlockedPartIds is list && d.unlockedPartIds.size() <= 500
+        && d.equipped is map;
+    }
+
+    // 日本時間の今日（YYYY-MM-DD）
+    function pad(n) {
+      return n < 10 ? '0' + string(n) : string(n);
+    }
+    function todayJst() {
+      let t = request.time + duration.value(9, 'h');
+      return string(t.year()) + '-' + pad(t.month()) + '-' + pad(t.day());
+    }
+
+    // 出勤ボーナスは1日1回、決まった分だけ（src/lib/bonuses.ts の ATTENDANCE_PTS と同じ数字）
+    function claimsAttendance() {
+      return resource.data.lastAttendanceDate != todayJst()
+        && request.resource.data.lastAttendanceDate == todayJst()
+        && request.resource.data.attendanceCount == resource.data.attendanceCount + 1
+        && request.resource.data.attendanceStreak == resource.data.attendanceStreak + 1
+        && request.resource.data.points <= resource.data.points + 50;
+    }
+
+    // 実績Ptは、使って減らすか出勤ボーナス以外では、本人には変えられない
+    function pointsOk() {
+      return request.resource.data.points is number
+        && request.resource.data.points >= 0
+        && (claimsAttendance()
+          || (request.resource.data.points <= resource.data.points
+              && !changedKeys().hasAny(['lastAttendanceDate', 'attendanceCount', 'attendanceStreak'])));
+    }
+
+    // ほかのキャストを応援する：自分のぶんを1回だけ足せる
+    function cheers() {
+      return changedKeys().hasOnly(['cheeredBy', 'coins'])
+        && !(request.auth.uid in resource.data.cheeredBy)
+        && request.resource.data.cheeredBy == resource.data.cheeredBy.concat([request.auth.uid])
+        && request.resource.data.coins == resource.data.coins + 20;
+    }
+
     match /casts/{castId} {
       allow read: if isSignedIn();
-      allow create: if isAdmin() || isOwnerUid(castId);
-      allow update: if isAdmin() || isOwnerUid(castId);
+      allow create: if isOwnerUid(castId)
+        && castFieldsOk()
+        && request.resource.data.keys().hasOnly([
+          'avatarName', 'points', 'coins', 'unlockedPartIds', 'equipped', 'speechBubble',
+          'areas', 'categoryScores', 'availability', 'nominationEligible', 'utageStatus',
+          'dailyWageHintRank', 'loginDayIndex', 'loginStreak', 'lastLoginClaimDate',
+          'attendanceCount', 'attendanceStreak', 'lastAttendanceDate', 'cheeredBy'])
+        && request.resource.data.points == 0
+        && request.resource.data.coins <= 100
+        && request.resource.data.nominationEligible == false
+        && request.resource.data.utageStatus == 'onboarding'
+        && request.resource.data.dailyWageHintRank == 'C'
+        && request.resource.data.attendanceCount == 0
+        && request.resource.data.attendanceStreak == 0
+        && request.resource.data.lastAttendanceDate == null
+        && request.resource.data.cheeredBy == []
+        // src/lib/firebaseData.ts の STARTING_SCORES と同じ
+        && request.resource.data.categoryScores == {
+          '食品・飲料': 40, '健康グッズ': 35, '美容・コスメ': 30,
+          '家電・ガジェット': 25, 'サービス案内': 35 };
+      allow update: if isAdmin()
+        || (isOwnerUid(castId)
+            && castFieldsOk()
+            && pointsOk()
+            && changedKeys().hasOnly([
+              'avatarName', 'points', 'coins', 'unlockedPartIds', 'equipped', 'speechBubble',
+              'areas', 'availability', 'loginDayIndex', 'loginStreak', 'lastLoginClaimDate',
+              'attendanceCount', 'attendanceStreak', 'lastAttendanceDate']))
+        || (isSignedIn() && !isOwnerUid(castId) && cheers());
       allow delete: if isAdmin();
     }
 
-    // Jobs / events
+    // ---- 案件と応募 ----
+
     match /jobs/{jobId} {
       allow read: if isSignedIn();
       allow create, update, delete: if isAdmin();
     }
 
-    // Applications / shifts
     match /applications/{appId} {
       allow read: if isSignedIn()
         && (isAdmin() || resource.data.castId == request.auth.uid);
       allow create: if isSignedIn()
-        && request.resource.data.castId == request.auth.uid;
+        && request.resource.data.keys().hasOnly(['jobId', 'castId', 'note', 'status', 'createdAt', 'updatedAt'])
+        && request.resource.data.castId == request.auth.uid
+        && request.resource.data.status == 'applied'
+        && isText(request.resource.data.note, 1000);
+      // 本人にできるのは取り消しだけ。採用を決めるのは運営
       allow update: if isAdmin()
         || (isOwnerUid(resource.data.castId)
-            && request.resource.data.castId == resource.data.castId);
+            && changedKeys().hasOnly(['status', 'updatedAt'])
+            && request.resource.data.status == 'cancelled');
       allow delete: if isAdmin();
     }
 
-    // Performance reports
+    // ---- 実績レポート ----
+
+    function isCount(value) {
+      return value is int && value >= 0 && value <= 100000;
+    }
+
+    function validNewReport() {
+      let d = request.resource.data;
+      let m = d.metrics;
+      return d.keys().hasOnly([
+          'castId', 'date', 'venue', 'category', 'achievedCount', 'metrics',
+          'estimatedDailyPoints', 'notes', 'photoPaths', 'status', 'rejectReason',
+          'pointsAwarded', 'dailyWageRank', 'fraudAlerts', 'submittedAt'])
+        && d.castId == request.auth.uid
+        && d.status == 'pending'
+        && d.pointsAwarded == 0
+        && d.dailyWageRank == null
+        && d.rejectReason == null
+        && isText(d.date, 10)
+        && isText(d.venue, 200)
+        && isText(d.notes, 5000)
+        && d.category in ['食品・飲料', '健康グッズ', '美容・コスメ', '家電・ガジェット', 'サービス案内']
+        && d.photoPaths is list && d.photoPaths.size() <= 5
+        && m.keys().hasOnly(['salesUpTo3000', 'sales3001to10000', 'sales10001to30000',
+          'salesOver30001', 'dedicatedQrTransitions', 'officialLineValidRegs'])
+        && isCount(m.salesUpTo3000) && isCount(m.sales3001to10000)
+        && isCount(m.sales10001to30000) && isCount(m.salesOver30001)
+        && isCount(m.dedicatedQrTransitions) && isCount(m.officialLineValidRegs);
+    }
+
     match /reports/{reportId} {
       allow read: if isSignedIn()
         && (isAdmin() || resource.data.castId == request.auth.uid);
-      allow create: if isSignedIn()
-        && request.resource.data.castId == request.auth.uid
-        && request.resource.data.status == 'pending';
-      allow update: if isAdmin()
-        || (isOwnerUid(resource.data.castId)
-            && resource.data.status == 'pending'
-            && request.resource.data.castId == resource.data.castId);
+      allow create: if isSignedIn() && validNewReport();
+      // 承認・差し戻しは運営だけ。本人は出し直し（取り消して再提出）で直す
+      allow update: if isAdmin();
       // 承認待ちの間だけ、出した本人が取り消せる
       allow delete: if isAdmin()
         || (isOwnerUid(resource.data.castId) && resource.data.status == 'pending');
     }
 
-    // Community posts
+    // ---- 掲示板 ----
+
+    // 変わっているのが自分の1票だけか
+    function onlyMyVote(before, after) {
+      return after.size() == after.toSet().size()
+        && after.toSet().difference(before.toSet()).hasOnly([request.auth.uid])
+        && before.toSet().difference(after.toSet()).hasOnly([request.auth.uid]);
+    }
+
+    function reacts() {
+      let before = resource.data.reactions;
+      let after = request.resource.data.reactions;
+      return changedKeys().hasOnly(['reactions'])
+        && after.keys().hasOnly(['like', 'useful', 'wow'])
+        && onlyMyVote(before.like, after.like)
+        && onlyMyVote(before.useful, after.useful)
+        && onlyMyVote(before.wow, after.wow);
+    }
+
+    // 自分の名前のコメントを、最後に1つ足すだけ
+    function comments() {
+      let before = resource.data.comments;
+      let after = request.resource.data.comments;
+      let added = after[after.size() - 1];
+      return changedKeys().hasOnly(['comments'])
+        && after.size() == before.size() + 1
+        && after == before.concat([added])
+        && added.keys().hasOnly(['id', 'authorId', 'body', 'createdAt'])
+        && added.authorId == request.auth.uid
+        && isText(added.body, 2000) && added.body.size() > 0;
+    }
+
     match /posts/{postId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
-        && request.resource.data.authorId == request.auth.uid;
-      allow update: if isSignedIn();
-      allow delete: if isAdmin() || resource.data.authorId == request.auth.uid;
+        && request.resource.data.keys().hasOnly(['authorId', 'title', 'body', 'createdAt', 'reactions', 'comments'])
+        && request.resource.data.authorId == request.auth.uid
+        && isText(request.resource.data.title, 200)
+        && isText(request.resource.data.body, 5000)
+        && request.resource.data.reactions == { 'like': [], 'useful': [], 'wow': [] }
+        && request.resource.data.comments == [];
+      allow update: if isAdmin() || (isSignedIn() && (reacts() || comments()));
+      allow delete: if isAdmin() || isOwnerUid(resource.data.authorId);
     }
 
-    // App settings (rank thresholds, admin allowlist, etc.)
+    // ---- 設定（キャストも読む。運営の名簿は admins に分けてある） ----
+
     match /settings/{docId} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
 
-    // In-app chat: one thread per cast (chats/{castUid}/messages/{messageId})
+    // ---- チャット：キャスト1人に1つ（chats/{castUid}/messages/{messageId}） ----
+
     match /chats/{castUid} {
       allow read: if isAdmin() || isOwnerUid(castUid);
-      allow create, update: if isAdmin() || isOwnerUid(castUid);
+      allow create, update: if (isAdmin() || isOwnerUid(castUid))
+        && request.resource.data.keys().hasOnly(['castUid', 'updatedAt', 'lastMessage'])
+        && request.resource.data.castUid == castUid;
 
       match /messages/{messageId} {
         allow read: if isAdmin() || isOwnerUid(castUid);
-        allow create: if (isAdmin() || isOwnerUid(castUid))
-          && request.resource.data.keys().hasAll(['senderId', 'senderRole', 'body', 'createdAt'])
-          && request.resource.data.body is string
-          && request.resource.data.body.size() > 0
-          && request.resource.data.body.size() <= 2000
-          && request.resource.data.senderId == request.auth.uid;
+        // 「運営」として送れるのは運営だけ
+        allow create: if request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'senderName', 'body', 'createdAt'])
+          && ((isOwnerUid(castUid) && request.resource.data.senderRole == 'cast')
+              || (isAdmin() && request.resource.data.senderRole == 'admin'))
+          && request.resource.data.senderId == request.auth.uid
+          && isText(request.resource.data.senderName, 100)
+          && isText(request.resource.data.body, 2000)
+          && request.resource.data.body.size() > 0;
         allow update, delete: if isAdmin();
       }
     }
 
-    // Notifications
+    // ---- お知らせ ----
+
     match /notifications/{notifId} {
       allow read: if isSignedIn()
         && (isAdmin() || resource.data.userId == request.auth.uid);
-      allow create: if isAdmin()
-        || (isSignedIn() && request.resource.data.userId == request.auth.uid);
-      allow update: if isSignedIn()
-        && (isAdmin() || resource.data.userId == request.auth.uid);
-      allow delete: if isAdmin() || resource.data.userId == request.auth.uid;
+      allow create: if isAdmin();
+      // 本人にできるのは既読にすることだけ
+      allow update: if isAdmin()
+        || (isOwnerUid(resource.data.userId) && changedKeys().hasOnly(['read']));
+      allow delete: if isAdmin() || isOwnerUid(resource.data.userId);
     }
   }
 }

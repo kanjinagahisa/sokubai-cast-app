@@ -32,11 +32,17 @@ function ConfirmedBadge() {
 }
 
 export function AdminSettings() {
-  const { state, updateSettings, setAdminUsers } = useAppStore()
+  const { state, updateSettings, setAdminUsers: saveAdminUsers } = useAppStore()
   const s = state.settings
   const [newEmail, setNewEmail] = useState('')
   const [newName, setNewName] = useState('')
   const [newRole, setNewRole] = useState<AdminStaffRole>('admin')
+
+  const [adminMessage, setAdminMessage] = useState('')
+
+  function setAdminUsers(users: AdminUser[]) {
+    void saveAdminUsers(users).then((r) => setAdminMessage(r.message))
+  }
 
   function addAdminUser() {
     const email = newEmail.trim().toLowerCase()
@@ -274,6 +280,14 @@ export function AdminSettings() {
         <p className="mt-1 text-xs text-slate-500">
           ProNoahドメイン限定は設けません。登録済みGoogleアカウント（会社アドレス・Gmailいずれも可）のみ管理者ログインを許可します。
         </p>
+        {adminMessage && (
+          <p
+            role="status"
+            className="mt-2 rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700"
+          >
+            {adminMessage}
+          </p>
+        )}
         <ul className="mt-3 space-y-2">
           {s.adminUsers.map((user) => (
             <li

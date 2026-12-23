@@ -1,3 +1,4 @@
+import { useState, type FormEvent } from 'react'
 import { LogOut, Settings, X } from 'lucide-react'
 import { getFirebaseStatus, isFirebaseConfigured } from '../lib/firebase'
 import {
@@ -33,9 +34,70 @@ export function SettingsGearButton({ onBlue = false }: { onBlue?: boolean }) {
   )
 }
 
+function ProfileForm() {
+  const { currentCast, updateProfile } = useAppStore()
+  const [avatarName, setAvatarName] = useState(currentCast.avatarName)
+  const [realName, setRealName] = useState(currentCast.realName)
+  const [phone, setPhone] = useState(currentCast.phone)
+  const [message, setMessage] = useState('')
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    setMessage((await updateProfile({ avatarName, realName, phone })).message)
+  }
+
+  return (
+    <form onSubmit={(e) => void onSubmit(e)} className="space-y-3">
+      <label className="block text-xs font-bold text-[var(--color-cast-muted)]">
+        アバター名（ほかのキャストにも見えます）
+        <input
+          required
+          maxLength={20}
+          value={avatarName}
+          onChange={(e) => setAvatarName(e.target.value)}
+          className="field mt-1.5"
+        />
+      </label>
+      <label className="block text-xs font-bold text-[var(--color-cast-muted)]">
+        本名（運営だけに見えます）
+        <input
+          maxLength={60}
+          autoComplete="name"
+          value={realName}
+          onChange={(e) => setRealName(e.target.value)}
+          className="field mt-1.5"
+        />
+      </label>
+      <label className="block text-xs font-bold text-[var(--color-cast-muted)]">
+        電話番号（運営だけに見えます）
+        <input
+          type="tel"
+          maxLength={30}
+          autoComplete="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          className="field mt-1.5"
+        />
+      </label>
+      <button
+        type="submit"
+        className="w-full rounded-[14px] bg-[#1e4fd6] py-2.5 text-sm font-bold text-white"
+      >
+        プロフィールを保存
+      </button>
+      {message && (
+        <p role="status" className="text-xs font-semibold text-slate-600">
+          {message}
+        </p>
+      )}
+    </form>
+  )
+}
+
 export function SettingsModal() {
   const {
     state,
+    currentCast,
     setRole,
     tryEnterAdmin,
     setCurrentCastId,
@@ -74,7 +136,7 @@ export function SettingsModal() {
         aria-label="閉じる"
         onClick={() => setSettingsModalOpen(false)}
       />
-      <div className="relative w-full max-w-md rounded-[24px] bg-white p-5 shadow-elevated">
+      <div className="relative max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto rounded-[24px] bg-white p-5 shadow-elevated">
         <div className="flex items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-bold tracking-[0.16em] text-[var(--color-cast-muted)]">
@@ -97,13 +159,19 @@ export function SettingsModal() {
         <div className="mt-4 space-y-4">
           {state.authUser && (
             <div className="rounded-[14px] bg-[var(--color-cast-bg)] px-3 py-2 text-xs">
-              <p className="font-bold text-slate-800">{state.authUser.displayName}</p>
+              <p className="font-bold text-slate-800">
+                {state.role === 'cast'
+                  ? currentCast.avatarName
+                  : state.authUser.displayName}
+              </p>
               <p className="text-slate-500">{state.authUser.email}</p>
               <p className="mt-1 font-semibold text-[#1e4fd6]">
-                role: {state.authUser.role}
+                {state.authUser.role === 'admin' ? '運営' : 'キャスト'}
               </p>
             </div>
           )}
+
+          {isLive && state.role === 'cast' && <ProfileForm />}
 
           {!isLive && (
             <>

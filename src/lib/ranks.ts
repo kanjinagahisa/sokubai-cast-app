@@ -2,6 +2,7 @@ import type {
   AppSettings,
   CastProfile,
   DailyWageRank,
+  FraudAlert,
   OverallRank,
   ProductivityMetrics,
   ProductivityPointWeights,
@@ -66,10 +67,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   productivityWeights: { ...DEFAULT_PRODUCTIVITY_WEIGHTS },
   utageInviteLink: 'https://utage.example.com/sokubai-cast/invite',
   utageInviteCode: 'SOKUBAI-CAST-2026',
+  // デモ用。本番の運営は Firestore の admins に登録する（公開リポジトリに本物のアドレスは書かない）
   adminUsers: [
     {
       id: 'admin-nagatomi',
-      email: 'kanjinagahisa@gmail.com',
+      email: 'owner@example.com',
       displayName: '永冨 寛治',
       role: 'owner',
       active: true,
@@ -83,7 +85,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     },
     {
       id: 'admin-furukawa',
-      email: 'furukawa@pronoah.jp',
+      email: 'admin@example.com',
       displayName: '古河',
       role: 'admin',
       active: true,
@@ -124,6 +126,21 @@ export function calculateDailyProductivityPoints(
     metrics.dedicatedQrTransitions * weights.dedicatedQrTransitions +
     metrics.officialLineValidRegs * weights.officialLineValidRegs
   return roundPoints(raw * venueCoefficient)
+}
+
+/** 件数が多すぎるレポートに付ける確認の印 */
+export function findFraudAlerts(
+  metrics: ProductivityMetrics,
+  dailyPoints: number,
+): FraudAlert[] {
+  if (metrics.dedicatedQrTransitions < 80 && dailyPoints < 100) return []
+  return [
+    {
+      type: '会場平均比で異常値',
+      message: '入力件数が会場平均を大きく上回っています（要確認）',
+      severity: 'medium',
+    },
+  ]
 }
 
 export function dailyPointsToWageRank(

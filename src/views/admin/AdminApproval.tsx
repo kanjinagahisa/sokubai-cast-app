@@ -13,6 +13,7 @@ export function AdminApproval() {
   const { state, approveReport, rejectReport } = useAppStore()
   const [rejectingId, setRejectingId] = useState<string | null>(null)
   const [reason, setReason] = useState('')
+  const [message, setMessage] = useState('')
 
   const queue = useMemo(() => {
     return [...state.reports].sort((a, b) => {
@@ -61,6 +62,15 @@ export function AdminApproval() {
           tone="slate"
         />
       </div>
+
+      {message && (
+        <p
+          role="status"
+          className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700"
+        >
+          {message}
+        </p>
+      )}
 
       <ul className="space-y-3">
         {queue.map((report) => (
@@ -126,7 +136,11 @@ export function AdminApproval() {
                 <div className="flex shrink-0 flex-col gap-2 sm:flex-row lg:flex-col">
                   <button
                     type="button"
-                    onClick={() => approveReport(report.id)}
+                    onClick={() =>
+                      void approveReport(report.id).then((r) =>
+                        setMessage(r.message),
+                      )
+                    }
                     className="inline-flex items-center justify-center gap-1.5 rounded-[14px] bg-[var(--color-biz-success)] px-4 py-2 text-sm font-bold text-white"
                   >
                     <Check className="h-4 w-4" />
@@ -157,7 +171,9 @@ export function AdminApproval() {
           setReason={setReason}
           onClose={() => setRejectingId(null)}
           onConfirm={() => {
-            rejectReport(rejectingId, reason)
+            void rejectReport(rejectingId, reason).then((r) =>
+              setMessage(r.message),
+            )
             setRejectingId(null)
           }}
         />

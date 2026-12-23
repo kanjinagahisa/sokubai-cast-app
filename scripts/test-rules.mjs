@@ -1,0 +1,472 @@
+// firestore.rules / storage.rules のテスト。
+// 普段の操作が通ることと、悪用が止まることを、手元のテスト用Firebaseで確かめる。
+// 実行: npm run test:rules（Java と firebase-tools が必要。本物のFirebaseには触らない）
+import { readFileSync } from 'node:fs'
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+} from '@firebase/rules-unit-testing'
+import {
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore'
+import { deleteObject, getBytes, ref, uploadBytes } from 'firebase/storage'
+
+const env = await initializeTestEnvironment({
+  projectId: 'demo-sokubai-cast',
+  firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+  storage: { rules: readFileSync('storage.rules', 'utf8') },
+})
+
+const user = (uid, email, verified = true) =>
+  env.authenticatedContext(uid, { email, email_verified: verified })
+const me = user('me', 'me@example.com', false)
+const other = user('other', 'other@example.com', false)
+const owner = user('boss', 'Boss@example.com')
+const reviewer = user('rev', 'rev@example.com')
+const paused = user('old', 'old@example.com')
+const fake = user('fake', 'boss@example.com', false)
+const [M, O, A, R, P, F] = [me, other, owner, reviewer, paused, fake].map((c) =>
+  c.firestore(),
+)
+const guest = env.unauthenticatedContext().firestore()
+
+const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10)
+const cast = {
+  avatarName: 'はる',
+  points: 0,
+  coins: 100,
+  unlockedPartIds: ['a'],
+  equipped: { character: 'a' },
+  speechBubble: 'よろしくね！',
+  areas: ['福岡'],
+  categoryScores: {
+    '食品・飲料': 40,
+    健康グッズ: 35,
+    '美容・コスメ': 30,
+    '家電・ガジェット': 25,
+    サービス案内: 35,
+  },
+  availability: '週末中心',
+  nominationEligible: false,
+  utageStatus: 'onboarding',
+  dailyWageHintRank: 'C',
+  loginDayIndex: 0,
+  loginStreak: 0,
+  lastLoginClaimDate: null,
+  attendanceCount: 0,
+  attendanceStreak: 0,
+  lastAttendanceDate: null,
+  cheeredBy: [],
+}
+const person = (email) => ({
+  email,
+  realName: '本名',
+  phone: '090',
+  createdAt: 'x',
+  updatedAt: 'x',
+})
+const report = {
+  castId: 'me',
+  date: today,
+  venue: '会場',
+  category: '食品・飲料',
+  achievedCount: 3,
+  metrics: {
+    salesUpTo3000: 3,
+    sales3001to10000: 0,
+    sales10001to30000: 0,
+    salesOver30001: 0,
+    dedicatedQrTransitions: 0,
+    officialLineValidRegs: 0,
+  },
+  estimatedDailyPoints: 3,
+  notes: '',
+  photoPaths: [],
+  status: 'pending',
+  rejectReason: null,
+  pointsAwarded: 0,
+  dailyWageRank: null,
+  fraudAlerts: [],
+  submittedAt: 'x',
+}
+const post = {
+  authorId: 'me',
+  title: 't',
+  body: 'b',
+  createdAt: 'x',
+  reactions: { like: [], useful: [], wow: [] },
+  comments: [],
+}
+const comment = (authorId, id = 'c1') => ({
+  id,
+  authorId,
+  body: 'こんにちは',
+  createdAt: 'x',
+})
+const message = (senderId, senderRole) => ({
+  senderId,
+  senderRole,
+  senderName: 'n',
+  body: 'b',
+  createdAt: 'x',
+})
+
+async function reset() {
+  await env.clearFirestore()
+  await env.withSecurityRulesDisabled(async (c) => {
+    const db = c.firestore()
+    const put = (path, data) => setDoc(doc(db, path), data)
+    await Promise.all([
+      put('admins/boss@example.com', {
+        displayName: 'B',
+        role: 'owner',
+        active: true,
+      }),
+      put('admins/rev@example.com', {
+        displayName: 'R',
+        role: 'reviewer',
+        active: true,
+      }),
+      put('admins/old@example.com', {
+        displayName: 'O',
+        role: 'owner',
+        active: false,
+      }),
+      put('users/me', person('me@example.com')),
+      put('users/other', person('other@example.com')),
+      put('casts/me', { ...cast, points: 500 }),
+      put('casts/other', cast),
+      put('reports/r1', report),
+      put('reports/done', { ...report, status: 'approved', pointsAwarded: 3 }),
+      put('posts/p1', {
+        ...post,
+        reactions: { like: ['other'], useful: [], wow: [] },
+      }),
+      put('posts/p2', { ...post, comments: [comment('other', 'c0')] }),
+      put('applications/a1', {
+        jobId: 'j',
+        castId: 'me',
+        note: '',
+        status: 'applied',
+        createdAt: 'x',
+        updatedAt: 'x',
+      }),
+      put('notifications/n1', {
+        userId: 'me',
+        title: 't',
+        body: 'b',
+        read: false,
+        createdAt: 'x',
+      }),
+      put('settings/app', { utageInviteCode: 'x' }),
+    ])
+  })
+}
+
+let passed = 0
+const failures = []
+async function test(name, check, run) {
+  await reset()
+  try {
+    await check(run())
+    passed++
+  } catch (err) {
+    failures.push(`${name}\n    ${String(err.message).split('\n')[0]}`)
+  }
+}
+const ok = (name, run) => test(`できるはず: ${name}`, assertSucceeds, run)
+const no = (name, run) => test(`止まるはず: ${name}`, assertFails, run)
+const upd = (db, path, data) => () => updateDoc(doc(db, path), data)
+const set = (db, path, data) => () => setDoc(doc(db, path), data)
+const get = (db, path) => () => getDoc(doc(db, path))
+const del = (db, path) => () => deleteDoc(doc(db, path))
+
+// 1. 自分で運営を名乗れない
+await no(
+  '自分を運営に登録',
+  set(M, 'admins/me@example.com', {
+    displayName: 'x',
+    role: 'owner',
+    active: true,
+  }),
+)
+await no('usersにroleを書く', upd(M, 'users/me', { role: 'admin' }))
+await no('運営と同じメールで登録（未確認）', get(F, 'users/me'))
+await no('停止中の運営', get(P, 'users/me'))
+await no(
+  'reviewerが名簿を変える',
+  upd(R, 'admins/old@example.com', { active: true }),
+)
+await no('ownerが自分を消す', del(A, 'admins/boss@example.com'))
+await no('キャストが名簿を見る', () => getDocs(collection(M, 'admins')))
+await ok(
+  'ownerが運営を追加',
+  set(A, 'admins/new@example.com', {
+    displayName: 'N',
+    role: 'admin',
+    active: true,
+  }),
+)
+await ok('自分が運営か確かめる', get(P, 'admins/old@example.com'))
+
+// 2. 本名・電話・メール
+await no('他人の本名を見る', get(M, 'users/other'))
+await no('全員の本名を見る', () => getDocs(collection(M, 'users')))
+await no('公開プロフィールに本名を書く', upd(M, 'casts/me', { realName: 'x' }))
+await no(
+  '他人のメールを名乗る',
+  upd(M, 'users/me', { email: 'boss@example.com' }),
+)
+await no('ログインせずに見る', () => getDocs(collection(guest, 'casts')))
+await ok('自分の本名を見る', get(M, 'users/me'))
+await ok(
+  '自分の本名と電話を直す',
+  upd(M, 'users/me', { realName: '田中', phone: '080', updatedAt: 'y' }),
+)
+await ok('運営が全員の本名を見る', () => getDocs(collection(R, 'users')))
+await ok('キャストの一覧を見る', () => getDocs(collection(M, 'casts')))
+await ok('登録したときの保存', async () => {
+  const N = user('new', 'new@example.com', false).firestore()
+  await setDoc(doc(N, 'users/new'), person('new@example.com'))
+  await setDoc(doc(N, 'casts/new'), cast)
+})
+
+// 3. ポイントの書き換え
+await no('自分のPtを増やす', upd(M, 'casts/me', { points: 99999 }))
+await no(
+  '登録時にPtを付ける',
+  set(user('new', 'n@example.com').firestore(), 'casts/new', {
+    ...cast,
+    points: 1,
+  }),
+)
+await no('他人のPtを変える', upd(M, 'casts/other', { points: 1 }))
+await no('日当ランクを変える', upd(M, 'casts/me', { dailyWageHintRank: 'S' }))
+await no('得意度を変える', upd(M, 'casts/me', { categoryScores: {} }))
+await no('指名対象にする', upd(M, 'casts/me', { nominationEligible: true }))
+await no('自分を消して作り直す', del(M, 'casts/me'))
+const attend = (pts, date = today) => ({
+  points: increment(pts),
+  coins: increment(300),
+  attendanceCount: 1,
+  attendanceStreak: 1,
+  lastAttendanceDate: date,
+})
+await ok('出勤ボーナス', upd(M, 'casts/me', attend(50)))
+await no('出勤ボーナスを多くもらう', upd(M, 'casts/me', attend(51)))
+await no('昨日の日付で出勤', upd(M, 'casts/me', attend(50, '2020-01-01')))
+await no('出勤ボーナスを2回', async () => {
+  await updateDoc(doc(M, 'casts/me'), attend(50))
+  await updateDoc(doc(M, 'casts/me'), {
+    ...attend(50),
+    attendanceCount: 2,
+    attendanceStreak: 2,
+  })
+})
+await no('出勤の日付を消す', upd(M, 'casts/me', { lastAttendanceDate: '' }))
+await ok(
+  'Ptで買い物',
+  upd(M, 'casts/me', { points: increment(-100), unlockedPartIds: ['a', 'b'] }),
+)
+await ok(
+  '着せ替えとひとこと',
+  upd(M, 'casts/me', {
+    equipped: { character: 'b' },
+    speechBubble: 'やあ',
+    avatarName: 'はるか',
+  }),
+)
+await no(
+  '長すぎるひとこと',
+  upd(M, 'casts/me', { speechBubble: 'あ'.repeat(41) }),
+)
+await ok(
+  'ほかの人を応援',
+  upd(M, 'casts/other', { cheeredBy: arrayUnion('me'), coins: increment(20) }),
+)
+await no('2回応援', async () => {
+  await updateDoc(doc(M, 'casts/other'), {
+    cheeredBy: arrayUnion('me'),
+    coins: increment(20),
+  })
+  await updateDoc(doc(M, 'casts/other'), {
+    cheeredBy: arrayUnion('me'),
+    coins: increment(20),
+  })
+})
+await no(
+  '他人の名前で応援',
+  upd(M, 'casts/other', { cheeredBy: arrayUnion('x'), coins: increment(20) }),
+)
+await no('他人の着せ替えを変える', upd(M, 'casts/other', { speechBubble: 'x' }))
+
+// 4. 実績レポート
+await ok('提出', set(M, 'reports/new', report))
+await no(
+  '承認済みで提出',
+  set(M, 'reports/new', { ...report, status: 'approved' }),
+)
+await no(
+  'Pt付きで提出',
+  set(M, 'reports/new', { ...report, pointsAwarded: 100 }),
+)
+await no('他人として提出', set(O, 'reports/new', report))
+await no(
+  'マイナスの件数',
+  set(M, 'reports/new', {
+    ...report,
+    metrics: { ...report.metrics, salesUpTo3000: -1 },
+  }),
+)
+await no('自分で承認', upd(M, 'reports/r1', { status: 'approved' }))
+await no('提出後に件数を変える', upd(M, 'reports/r1', { achievedCount: 99 }))
+await no('他人のレポートを見る', get(O, 'reports/r1'))
+await ok('自分のレポートの一覧', () =>
+  getDocs(query(collection(M, 'reports'), where('castId', '==', 'me'))),
+)
+await ok('承認待ちを取り消す', del(M, 'reports/r1'))
+await no('承認済みを消す', del(M, 'reports/done'))
+await no('提出済みを上書き', set(M, 'reports/done', report))
+await ok('運営が承認', async () => {
+  await updateDoc(doc(R, 'reports/r1'), {
+    status: 'approved',
+    pointsAwarded: 3,
+  })
+  await updateDoc(doc(R, 'casts/me'), { points: 503, dailyWageHintRank: 'C' })
+})
+
+// 5. 掲示板
+await ok('投稿', set(M, 'posts/new', post))
+await no('他人として投稿', set(O, 'posts/new', post))
+await no(
+  'いいね付きで投稿',
+  set(M, 'posts/new', {
+    ...post,
+    reactions: { like: ['a'], useful: [], wow: [] },
+  }),
+)
+await no('他人の投稿を書き換える', upd(O, 'posts/p1', { body: 'x' }))
+await no('他人の投稿を消す', del(O, 'posts/p1'))
+await ok('いいね', upd(M, 'posts/p1', { 'reactions.like': arrayUnion('me') }))
+await ok(
+  'いいねを外す',
+  upd(O, 'posts/p1', { 'reactions.like': arrayRemove('other') }),
+)
+await no(
+  '他人のいいねを外す',
+  upd(M, 'posts/p1', { 'reactions.like': arrayRemove('other') }),
+)
+await no(
+  '他人の名前でいいね',
+  upd(M, 'posts/p1', { 'reactions.wow': arrayUnion('other') }),
+)
+await ok(
+  '最初のコメント',
+  upd(O, 'posts/p1', { comments: arrayUnion(comment('other')) }),
+)
+await ok(
+  '2つ目のコメント',
+  upd(M, 'posts/p2', { comments: arrayUnion(comment('me')) }),
+)
+await no(
+  '他人の名前でコメント',
+  upd(M, 'posts/p2', { comments: arrayUnion(comment('other')) }),
+)
+await no('他人のコメントを消す', upd(M, 'posts/p2', { comments: [] }))
+await no(
+  '他人のコメントを書き換える',
+  upd(M, 'posts/p2', {
+    comments: [{ ...comment('other', 'c0'), body: 'x' }, comment('me')],
+  }),
+)
+
+// 6. チャットのなりすまし
+await ok('キャストが送る', set(M, 'chats/me/messages/m', message('me', 'cast')))
+await no(
+  '運営になりすます',
+  set(M, 'chats/me/messages/m', message('me', 'admin')),
+)
+await no(
+  '他人の会話に送る',
+  set(O, 'chats/me/messages/m', message('other', 'cast')),
+)
+await no('他人の会話を見る', () => getDocs(collection(O, 'chats/me/messages')))
+await no(
+  '他人のIDで送る',
+  set(M, 'chats/me/messages/m', message('boss', 'cast')),
+)
+await ok('運営が送る', set(A, 'chats/me/messages/m', message('boss', 'admin')))
+await ok('会話を開く', set(M, 'chats/me', { castUid: 'me', updatedAt: 'x' }))
+
+// 案件・応募・お知らせ・設定
+await no('キャストが案件を作る', set(M, 'jobs/j', { title: 'x' }))
+await ok(
+  '応募',
+  set(M, 'applications/n', {
+    jobId: 'j',
+    castId: 'me',
+    note: '',
+    status: 'applied',
+    createdAt: 'x',
+    updatedAt: 'x',
+  }),
+)
+await no('自分で採用', upd(M, 'applications/a1', { status: 'accepted' }))
+await ok(
+  '応募の取り消し',
+  upd(M, 'applications/a1', { status: 'cancelled', updatedAt: 'y' }),
+)
+await no('お知らせを作る', set(M, 'notifications/n', { userId: 'me' }))
+await ok('既読にする', upd(M, 'notifications/n1', { read: true }))
+await no('設定を変える', upd(M, 'settings/app', { utageInviteCode: 'y' }))
+await ok('運営が設定を変える', upd(R, 'settings/app', { utageInviteCode: 'y' }))
+
+// 写真
+const jpg = new Uint8Array([1, 2, 3])
+const put =
+  (c, path, contentType = 'image/jpeg') =>
+  () =>
+    uploadBytes(ref(c.storage(), path), jpg, { contentType })
+await ok('写真を付ける', put(me, 'evidence/me/r1/a.jpg'))
+await no('他人の場所に写真を置く', put(other, 'evidence/me/r1/b.jpg'))
+await no('写真以外を置く', put(me, 'evidence/me/r1/b.html', 'text/html'))
+await no('他人の写真を見る', () =>
+  getBytes(ref(other.storage(), 'evidence/me/r1/a.jpg')),
+)
+await ok('自分の写真を見る', () =>
+  getBytes(ref(me.storage(), 'evidence/me/r1/a.jpg')),
+)
+await ok('運営が写真を見る', () =>
+  getBytes(ref(reviewer.storage(), 'evidence/me/r1/a.jpg')),
+)
+await no('停止中の運営が写真を見る', () =>
+  getBytes(ref(paused.storage(), 'evidence/me/r1/a.jpg')),
+)
+await env.withSecurityRulesDisabled((c) =>
+  uploadBytes(ref(c.storage(), 'evidence/me/done/a.jpg'), jpg, {
+    contentType: 'image/jpeg',
+  }),
+)
+await no('承認後に写真を消す', () =>
+  deleteObject(ref(me.storage(), 'evidence/me/done/a.jpg')),
+)
+await ok('承認待ちの写真を消す', () =>
+  deleteObject(ref(me.storage(), 'evidence/me/r1/a.jpg')),
+)
+
+await env.cleanup()
+for (const f of failures) console.error(`✗ ${f}`)
+console.log(`${passed}件成功、${failures.length}件失敗`)
+process.exit(failures.length ? 1 : 0)

@@ -1,6 +1,10 @@
 import { initializeApp, type FirebaseApp } from 'firebase/app'
-import { getAuth, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth'
+import {
+  connectFirestoreEmulator,
+  getFirestore,
+  type Firestore,
+} from 'firebase/firestore'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY as string | undefined,
@@ -37,6 +41,13 @@ if (isFirebaseConfigured) {
   })
   auth = getAuth(app)
   db = getFirestore(app)
+  // 手元のテスト用Firebase（npm run emulators）につなぐ。公開用のビルドには入らない
+  if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS) {
+    connectAuthEmulator(auth, 'http://127.0.0.1:9099', {
+      disableWarnings: true,
+    })
+    connectFirestoreEmulator(db, '127.0.0.1', 8080)
+  }
 }
 
 export { app, auth, db }

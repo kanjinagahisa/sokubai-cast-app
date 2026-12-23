@@ -68,7 +68,10 @@ function photoDb<T>(
 
 async function storageRef(path: string) {
   const storage = await import('firebase/storage')
-  return { storage, ref: storage.ref(storage.getStorage(app!), path) }
+  const bucket = storage.getStorage(app!)
+  if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS)
+    storage.connectStorageEmulator(bucket, '127.0.0.1', 9199)
+  return { storage, ref: storage.ref(bucket, path) }
 }
 
 /** 保存して、レポートに記録する保存先の一覧を返す。1枚でも失敗したら例外になる */

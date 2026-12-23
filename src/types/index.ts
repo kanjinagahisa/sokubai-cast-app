@@ -175,11 +175,13 @@ export interface GachaReveal {
   at: string
 }
 
-/** Firestore users/{uid} document */
+/** ログイン中の人。本名・電話・メールは users/{uid}（本人と運営だけが読める）に置く */
 export interface AuthUserProfile {
   uid: string
   email: string
   displayName: string
+  /** 新規登録で入力したアバター名。Googleログインのときは空 */
+  avatarName: string
   role: UserRole
   createdAt: string
 }

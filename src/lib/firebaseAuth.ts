@@ -16,87 +16,80 @@ import {
   serverTimestamp,
 } from 'firebase/firestore'
 import type { AuthUserProfile, UserRole } from '../types'
-import { DEFAULT_SETTINGS } from './ranks'
 import { isFirebaseConfigured, requireAuth, requireDb } from './firebase'
 
 const googleProvider = new GoogleAuthProvider()
 
-function adminEmails(): string[] {
-  return DEFAULT_SETTINGS.adminUsers
-    .filter((u) => u.active)
-    .map((u) => u.email.toLowerCase())
-}
+/** 新規登録フォームの表示名。登録した直後のログイン通知は名前が付く前に届くので、ここで渡す */
+let signUpName = ''
 
-export function resolveRoleForEmail(email: string): UserRole {
-  return adminEmails().includes(email.trim().toLowerCase()) ? 'admin' : 'cast'
+/** 運営かどうかは admins/{メールアドレス} で決まる（firestore.rules と同じ判定） */
+async function resolveRole(user: User): Promise<UserRole> {
+  if (!user.email || !user.emailVerified) return 'cast'
+  const snap = await getDoc(
+    doc(requireDb(), 'admins', user.email.toLowerCase()),
+  )
+  return snap.exists() && snap.data().active === true ? 'admin' : 'cast'
 }
 
 export async function ensureUserProfile(user: User): Promise<AuthUserProfile> {
-  const db = requireDb()
-  const ref = doc(db, 'users', user.uid)
-  const snap = await getDoc(ref)
+  const ref = doc(requireDb(), 'users', user.uid)
+  const [snap, role] = await Promise.all([getDoc(ref), resolveRole(user)])
   const email = user.email ?? ''
-  const displayName =
-    user.displayName?.trim() || email.split('@')[0] || 'キャスト'
+  const createdAt =
+    (snap.data()?.createdAt as string | undefined) ?? new Date().toISOString()
+  // Googleの表示名は本名のことが多いので、ほかの人に見えるアバター名には使わない
+  const googleName = signUpName ? '' : (user.displayName?.trim() ?? '')
 
-  if (snap.exists()) {
-    const data = snap.data()
-    return {
-      uid: user.uid,
-      email: (data.email as string) || email,
-      displayName: (data.displayName as string) || displayName,
-      role: (data.role as UserRole) || 'cast',
-      createdAt: (data.createdAt as string) || new Date().toISOString(),
-    }
+  if (!snap.exists()) {
+    await setDoc(ref, {
+      email,
+      realName: googleName.slice(0, 60),
+      phone: '',
+      createdAt,
+      updatedAt: serverTimestamp(),
+    })
   }
-
-  const role = resolveRoleForEmail(email)
-  const profile: AuthUserProfile = {
+  return {
     uid: user.uid,
     email,
-    displayName,
+    displayName: signUpName || user.displayName?.trim() || email,
+    avatarName: signUpName,
     role,
-    createdAt: new Date().toISOString(),
+    createdAt,
   }
-  await setDoc(ref, {
-    email: profile.email,
-    displayName: profile.displayName,
-    role: profile.role,
-    createdAt: profile.createdAt,
-    updatedAt: serverTimestamp(),
-  })
-  return profile
 }
 
 export async function signUpWithEmail(
   email: string,
   password: string,
   displayName: string,
-): Promise<AuthUserProfile> {
-  const auth = requireAuth()
-  const cred = await createUserWithEmailAndPassword(
-    auth,
-    email.trim(),
-    password,
-  )
-  const name = displayName.trim() || email.split('@')[0]
-  await updateProfile(cred.user, { displayName: name })
-  return ensureUserProfile(cred.user)
+): Promise<void> {
+  signUpName = displayName.trim().slice(0, 20)
+  try {
+    const cred = await createUserWithEmailAndPassword(
+      requireAuth(),
+      email.trim(),
+      password,
+    )
+    if (signUpName) await updateProfile(cred.user, { displayName: signUpName })
+  } catch (err) {
+    signUpName = ''
+    throw err
+  }
 }
 
 export async function signInWithEmail(
   email: string,
   password: string,
-): Promise<AuthUserProfile> {
-  const auth = requireAuth()
-  const cred = await signInWithEmailAndPassword(auth, email.trim(), password)
-  return ensureUserProfile(cred.user)
+): Promise<void> {
+  signUpName = ''
+  await signInWithEmailAndPassword(requireAuth(), email.trim(), password)
 }
 
-export async function signInWithGoogle(): Promise<AuthUserProfile> {
-  const auth = requireAuth()
-  const cred = await signInWithPopup(auth, googleProvider)
-  return ensureUserProfile(cred.user)
+export async function signInWithGoogle(): Promise<void> {
+  signUpName = ''
+  await signInWithPopup(requireAuth(), googleProvider)
 }
 
 export async function signOut(): Promise<void> {

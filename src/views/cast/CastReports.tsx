@@ -60,7 +60,7 @@ export function CastReports() {
   )
 
   function setMetric(key: keyof ProductivityMetrics, value: number) {
-    setMetrics((m) => ({ ...m, [key]: Math.max(0, value) }))
+    setMetrics((m) => ({ ...m, [key]: Math.max(0, Math.floor(value) || 0) }))
   }
 
   async function onSubmit(e: FormEvent) {

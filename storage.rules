@@ -1,9 +1,15 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // 運営の判定は firestore.rules と同じ（admins/{メールアドレス}）
+    function adminPath() {
+      return /databases/(default)/documents/admins/$(request.auth.token.email.lower());
+    }
     function isAdmin() {
       return request.auth != null
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
+        && request.auth.token.email_verified == true
+        && firestore.exists(adminPath())
+        && firestore.get(adminPath()).data.active == true;
     }
 
     // 実績レポートのイベント画像。見られるのは本人と運営だけ
@@ -14,8 +20,12 @@ service firebase.storage {
         && request.auth.uid == castId
         && request.resource.contentType == 'image/jpeg'
         && request.resource.size < 5 * 1024 * 1024;
-      allow delete: if request.auth != null
-        && (request.auth.uid == castId || isAdmin());
+      // 本人が消せるのは、レポートを取り消したときか承認待ちの間だけ
+      allow delete: if isAdmin()
+        || (request.auth != null
+            && request.auth.uid == castId
+            && (!firestore.exists(/databases/(default)/documents/reports/$(reportId))
+                || firestore.get(/databases/(default)/documents/reports/$(reportId)).data.status == 'pending'));
     }
   }
 }

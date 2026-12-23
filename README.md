@@ -39,8 +39,52 @@ cp .env.example .env
 - `VITE_FIREBASE_MESSAGING_SENDER_ID`
 - `VITE_FIREBASE_APP_ID`
 
-Firebase Console で Email/Password と Google ログインを有効化し、`firestore.rules` をデプロイしてください。
-実績レポートのイベント画像は Firebase Storage に保存します。Console で Storage を有効にし、`storage.rules` もデプロイしてください。
+Firebase Console で次を有効にします。
+
+1. Authentication：Email/Password と Google
+2. Firestore Database（本番モード）
+3. Storage（実績レポートのイベント画像の保存先。Blazeプランが必要）
+
+そのあと、ルール（誰が何を読み書きできるか）を反映します。
+
+```bash
+npx firebase-tools deploy --only firestore:rules,storage --project <プロジェクトID>
+```
+
+### 最初の運営を登録する
+
+運営かどうかは Firestore の `admins/{メールアドレス（小文字）}` で決まります。最初の1人だけは Firebase Console で手で作ります。
+
+| フィールド | 型 | 値 |
+| --- | --- | --- |
+| `displayName` | string | 名前 |
+| `role` | string | `owner` |
+| `active` | boolean | `true` |
+
+登録したメールの **Googleアカウント** でログインすると運営画面に入れます（メールとパスワードでの登録は、持ち主の確認ができないため運営になれません）。2人目からは、運営画面の「マスタ設定」で owner が追加できます。
+
+このリポジトリは公開なので、本物のメールアドレスや個人情報はコードに書かないでください。
+
+### データの置き場所
+
+| 場所 | 中身 | 読める人 |
+| --- | --- | --- |
+| `casts/{uid}` | アバター名・Pt・コイン・着せ替え | ログインした全員 |
+| `users/{uid}` | 本名・電話・メール | 本人と運営 |
+| `admins/{email}` | 運営の名簿 | 運営 |
+| `reports` / Storage `evidence/` | 実績レポートと写真 | 本人と運営 |
+
+コインとガチャは端末側で計算しているため、詳しい人なら自分の分を増やせます（実績Pt・ランク・日当には影響しません）。
+
+### ルールのテスト
+
+`firestore.rules` / `storage.rules` を変えたら、必ず実行してください。手元のテスト用Firebaseで動き、本物には触りません（Java と `npm i -g firebase-tools` が必要）。
+
+```bash
+npm run test:rules
+```
+
+画面ごと試すときは `npm run emulators` を起動し、`.env` に仮の値と `VITE_FIREBASE_EMULATORS=1` を入れて `npm run dev` します。
 
 ## ビルド
 

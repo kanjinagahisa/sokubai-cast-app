@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { ChatPanel } from '../../components/ChatPanel'
 import { useAppStore } from '../../store/AppStore'
 
@@ -5,6 +6,11 @@ export function AdminChat() {
   const { state, setActiveChatCastId } = useAppStore()
   const active =
     state.activeChatCastId ?? state.casts[0]?.id ?? null
+
+  // 開いた時点で相手が決まっていなければ、表示している人の会話を読み込む
+  useEffect(() => {
+    if (active && !state.activeChatCastId) setActiveChatCastId(active)
+  }, [active, state.activeChatCastId, setActiveChatCastId])
 
   return (
     <div className="space-y-4">

@@ -21,6 +21,7 @@ import type {
   AppRole,
   AppSettings,
   AppState,
+  CastProfile,
   CastTab,
   ChatMessage,
   CommunityPost,
@@ -53,8 +54,10 @@ import {
   subscribeAuth,
 } from '../lib/firebaseAuth'
 import {
+  approveReportDoc,
   createApplication,
   ensureCastProfile,
+  listenAdmins,
   listenApplications,
   listenCasts,
   listenChatMessages,
@@ -63,20 +66,27 @@ import {
   listenPosts,
   listenReports,
   listenSettings,
-  patchReport,
+  rejectReportDoc,
   removeReport,
+  saveAdmins,
+  saveCheer,
+  saveComment,
   saveJob,
+  saveOwnCastChanges,
   savePost,
+  savePrivateProfile,
+  saveReaction,
   saveReport,
   saveSettingsDoc,
   seedJobsIfEmpty,
   sendChatMessage,
   updateApplicationStatus,
-  upsertCastProfile,
 } from '../lib/firebaseData'
 import {
   calculateDailyProductivityPoints,
+  DEFAULT_SETTINGS,
   dailyPointsToWageRank,
+  findFraudAlerts,
   isAdminEmailAllowed,
   sumMetricCounts,
 } from '../lib/ranks'
@@ -120,8 +130,13 @@ interface AppStoreValue {
   withdrawReport: (
     reportId: string,
   ) => Promise<{ ok: boolean; message: string }>
-  approveReport: (reportId: string) => void
-  rejectReport: (reportId: string, reason: string) => void
+  approveReport: (
+    reportId: string,
+  ) => Promise<{ ok: boolean; message: string }>
+  rejectReport: (
+    reportId: string,
+    reason: string,
+  ) => Promise<{ ok: boolean; message: string }>
   createPost: (title: string, body: string) => void
   addComment: (postId: string, body: string) => void
   toggleReaction: (
@@ -129,7 +144,15 @@ interface AppStoreValue {
     kind: keyof CommunityPost['reactions'],
   ) => void
   updateSettings: (patch: Partial<AppSettings>) => void
-  setAdminUsers: (users: AdminUser[]) => void
+  setAdminUsers: (
+    users: AdminUser[],
+  ) => Promise<{ ok: boolean; message: string }>
+  /** 自分のアバター名（公開）と、本名・電話（運営だけに見える） */
+  updateProfile: (input: {
+    avatarName: string
+    realName: string
+    phone: string
+  }) => Promise<{ ok: boolean; message: string }>
   resetDemo: () => void
   /** Firebase Auth */
   signInEmail: (
@@ -167,6 +190,20 @@ function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
+/** 保存できなかったとき。画面は Firestore の内容に自動で戻る */
+function reportSaveError(err: unknown) {
+  console.error('保存できませんでした', err)
+  window.dispatchEvent(new Event('sokubai:save-error'))
+}
+
+function saveErrorMessage(err: unknown): string {
+  const code = (err as { code?: string }).code
+  if (code === 'permission-denied') return 'この操作をする権限がありません'
+  return `保存できませんでした。通信を確認して、もう一度お試しください。${
+    err instanceof Error && !code ? `（${err.message}）` : ''
+  }`
+}
+
 function unlockPartIds(ids: string[], partId: string) {
   if (ids.includes(partId)) return ids
   return [...ids, partId]
@@ -194,7 +231,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return seed
   })
   const live = isFirebaseConfigured
-  const syncingCastRef = useRef(false)
+  /** Firestoreにある自分のプロフィール。画面側との差だけを保存するために持つ */
+  const savedCastRef = useRef<CastProfile | null>(null)
 
   // Demo: persist to localStorage. Live: skip (Firestore is source of truth).
   useEffect(() => {
@@ -207,6 +245,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const unsub = subscribeAuth(
       async (profile) => {
         if (!profile) {
+          savedCastRef.current = null
           setState((s) => ({
             ...s,
             authUser: null,
@@ -222,21 +261,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }
         try {
           if (profile.role === 'cast') {
-            const cast = await ensureCastProfile(
-              profile.uid,
-              profile.email,
-              profile.displayName,
-            )
+            await ensureCastProfile(profile.uid, profile.avatarName)
             setState((s) => ({
               ...s,
               authUser: profile,
               authReady: true,
               role: 'cast',
-              currentCastId: cast.id,
-              casts: s.casts.some((c) => c.id === cast.id)
-                ? s.casts
-                : [cast, ...s.casts],
-              activeChatCastId: cast.id,
+              currentCastId: profile.uid,
+              activeChatCastId: profile.uid,
               authError: null,
             }))
           } else {
@@ -247,7 +279,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
               role: 'admin',
               authError: null,
             }))
-            void seedJobsIfEmpty().catch(() => undefined)
           }
         } catch (err) {
           setState((s) => ({
@@ -270,8 +301,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const uid = state.authUser.uid
     const isAdmin = state.authUser.role === 'admin'
     const unsubs = [
-      listenCasts((casts) => {
-        syncingCastRef.current = true
+      listenCasts(uid, isAdmin, (casts) => {
+        if (!isAdmin)
+          savedCastRef.current = casts.find((c) => c.id === uid) ?? null
         setState((s) => ({
           ...s,
           casts,
@@ -282,9 +314,6 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
                 ? s.currentCastId
                 : (casts[0]?.id ?? ''),
         }))
-        queueMicrotask(() => {
-          syncingCastRef.current = false
-        })
       }),
       listenJobs((jobs) => setState((s) => ({ ...s, jobs }))),
       listenApplications(
@@ -292,11 +321,46 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         isAdmin ? undefined : uid,
       ),
       listenReports(
-        (reports) => setState((s) => ({ ...s, reports })),
+        // 不正チェックは提出した側の申告を使わず、件数から計算し直す
+        (reports) =>
+          setState((s) => ({
+            ...s,
+            reports: reports
+              .map((r) => ({
+                ...r,
+                fraudAlerts: findFraudAlerts(
+                  r.metrics,
+                  calculateDailyProductivityPoints(
+                    r.metrics,
+                    s.settings.productivityWeights,
+                  ),
+                ),
+              }))
+              .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)),
+          })),
         isAdmin ? undefined : uid,
       ),
       listenPosts((posts) => setState((s) => ({ ...s, posts }))),
-      listenSettings((settings) => setState((s) => ({ ...s, settings }))),
+      listenSettings((settings) =>
+        setState((s) => ({
+          ...s,
+          settings: {
+            ...DEFAULT_SETTINGS,
+            ...settings,
+            adminUsers: s.settings.adminUsers,
+          },
+        })),
+      ),
+      ...(isAdmin
+        ? [
+            listenAdmins((adminUsers) =>
+              setState((s) => ({
+                ...s,
+                settings: { ...s.settings, adminUsers },
+              })),
+            ),
+          ]
+        : []),
       listenNotifications(uid, (notifications) =>
         setState((s) => ({ ...s, notifications })),
       ),
@@ -320,17 +384,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     )
   }, [live, state.authUser?.uid, state.authUser?.role, state.activeChatCastId])
 
-  // Push cast profile mutations to Firestore (live)
+  // キャスト本人の変更を、変わった項目だけ Firestore に保存する（本番）
   useEffect(() => {
-    if (!live || !state.authUser || syncingCastRef.current) return
-    const cast = state.casts.find((c) => c.id === state.currentCastId)
-    if (!cast) return
-    if (state.authUser.role === 'cast' && cast.id !== state.authUser.uid) return
-    const t = window.setTimeout(() => {
-      void upsertCastProfile(cast).catch(() => undefined)
-    }, 400)
-    return () => window.clearTimeout(t)
-  }, [live, state.casts, state.currentCastId, state.authUser])
+    if (!live || state.authUser?.role !== 'cast') return
+    const uid = state.authUser.uid
+    const saved = savedCastRef.current
+    const cast = state.casts.find((c) => c.id === uid)
+    if (!cast || !saved || cast === saved) return
+    savedCastRef.current = cast
+    void saveOwnCastChanges(saved, cast).catch(reportSaveError)
+  }, [live, state.casts, state.authUser])
 
   const currentCast = useMemo(() => {
     return (
@@ -582,6 +645,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [applyNow])
 
   const cheerCast = useCallback((targetId: string) => {
+    let cheeredBy = ''
     let result = { ok: false, message: '応援できませんでした' }
     applyNow((s) => {
       if (targetId === s.currentCastId) {
@@ -596,6 +660,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         return s
       }
       result = { ok: true, message: `${target.avatarName} を応援しました！` }
+      cheeredBy = s.currentCastId
       return {
         ...s,
         casts: s.casts.map((cast) => {
@@ -613,8 +678,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }),
       }
     })
+    if (live && cheeredBy) void saveCheer(targetId, cheeredBy).catch(reportSaveError)
     return result
-  }, [applyNow])
+  }, [applyNow, live])
 
   const updateSpeechBubble = useCallback((castId: string, text: string) => {
     setState((s) => ({
@@ -689,46 +755,45 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             '画像を保存できなかったため、まだ提出していません。通信を確認して、もう一度お試しください。',
         }
       }
-      setState((s) => {
-        const estimated = calculateDailyProductivityPoints(
-          input.metrics,
-          s.settings.productivityWeights,
-        )
-        const totalCount = sumMetricCounts(input.metrics)
-        const report: PerformanceReport = {
-          id,
-          castId,
-          date: input.date,
-          venue: input.venue,
-          category: input.category,
-          achievedCount: totalCount,
-          metrics: input.metrics,
-          estimatedDailyPoints: estimated,
-          notes: input.notes,
-          photoPaths,
-          status: 'pending',
-          rejectReason: null,
-          pointsAwarded: 0,
-          dailyWageRank: null,
-          fraudAlerts:
-            input.metrics.dedicatedQrTransitions >= 80 || estimated >= 100
-              ? [
-                  {
-                    type: '会場平均比で異常値',
-                    message:
-                      '入力件数が会場平均を大きく上回っています（要確認）',
-                    severity: 'medium',
-                  },
-                ]
-              : [],
-          submittedAt: new Date().toISOString(),
+      const estimated = calculateDailyProductivityPoints(
+        input.metrics,
+        state.settings.productivityWeights,
+      )
+      const report: PerformanceReport = {
+        id,
+        castId,
+        date: input.date,
+        venue: input.venue,
+        category: input.category,
+        achievedCount: sumMetricCounts(input.metrics),
+        metrics: input.metrics,
+        estimatedDailyPoints: estimated,
+        notes: input.notes,
+        photoPaths,
+        status: 'pending',
+        rejectReason: null,
+        pointsAwarded: 0,
+        dailyWageRank: null,
+        fraudAlerts: findFraudAlerts(input.metrics, estimated),
+        submittedAt: new Date().toISOString(),
+      }
+      if (live) {
+        try {
+          await saveReport(report)
+        } catch {
+          void removeReportPhotos(photoPaths).catch(() => undefined)
+          return {
+            ok: false,
+            message:
+              '提出できませんでした。通信を確認して、もう一度お試しください。',
+          }
         }
-        if (live) void saveReport(report).catch(() => undefined)
-        return { ...s, reports: [report, ...s.reports] }
-      })
+      } else {
+        setState((s) => ({ ...s, reports: [report, ...s.reports] }))
+      }
       return { ok: true, message: 'レポートを提出しました' }
     },
-    [live, state.currentCastId],
+    [live, state.currentCastId, state.settings.productivityWeights],
   )
 
   const withdrawReport = useCallback(
@@ -755,136 +820,160 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   )
 
   const approveReport = useCallback(
-    (reportId: string) => {
-      setState((s) => {
-        const report = s.reports.find((r) => r.id === reportId)
-        if (!report || report.status !== 'pending') return s
-        const points = calculateDailyProductivityPoints(
-          report.metrics,
-          s.settings.productivityWeights,
-        )
-        const wageRank = dailyPointsToWageRank(
-          points,
-          s.settings.dailyWagePointThresholds,
-        )
-        const patch = {
-          status: 'approved' as const,
-          pointsAwarded: points,
-          estimatedDailyPoints: points,
-          dailyWageRank: wageRank,
+    async (reportId: string) => {
+      const report = state.reports.find((r) => r.id === reportId)
+      if (!report || report.status !== 'pending')
+        return { ok: false, message: '承認待ちのレポートだけ承認できます' }
+      const points = calculateDailyProductivityPoints(
+        report.metrics,
+        state.settings.productivityWeights,
+      )
+      const wageRank = dailyPointsToWageRank(
+        points,
+        state.settings.dailyWagePointThresholds,
+      )
+      const patch = {
+        status: 'approved' as const,
+        pointsAwarded: points,
+        estimatedDailyPoints: points,
+        dailyWageRank: wageRank,
+      }
+      const scoreGain = Math.round(sumMetricCounts(report.metrics) / 20)
+      if (live) {
+        try {
+          await approveReportDoc(reportId, patch, scoreGain)
+        } catch (err) {
+          return { ok: false, message: saveErrorMessage(err) }
         }
-        if (live) void patchReport(reportId, patch).catch(() => undefined)
-        return {
+      } else {
+        setState((s) => ({
           ...s,
           reports: s.reports.map((r) =>
             r.id === reportId ? { ...r, ...patch } : r,
           ),
-          casts: s.casts.map((cast) => {
-            if (cast.id !== report.castId) return cast
-            const scores = { ...cast.categoryScores }
-            scores[report.category] = Math.min(
-              100,
-              scores[report.category] +
-                Math.round(sumMetricCounts(report.metrics) / 20),
-            )
-            return {
-              ...cast,
-              points: Math.round((cast.points + points) * 10) / 10,
-              categoryScores: scores,
-              dailyWageHintRank: wageRank,
-            }
-          }),
-        }
-      })
+          casts: s.casts.map((cast) =>
+            cast.id === report.castId
+              ? {
+                  ...cast,
+                  points: Math.round((cast.points + points) * 10) / 10,
+                  categoryScores: {
+                    ...cast.categoryScores,
+                    [report.category]: Math.min(
+                      100,
+                      cast.categoryScores[report.category] + scoreGain,
+                    ),
+                  },
+                  dailyWageHintRank: wageRank,
+                }
+              : cast,
+          ),
+        }))
+      }
+      return { ok: true, message: `承認しました（+${points} pt）` }
     },
-    [live],
+    [live, state.reports, state.settings],
   )
 
   const rejectReport = useCallback(
-    (reportId: string, reason: string) => {
-      const patch = {
-        status: 'rejected' as const,
-        rejectReason: reason || '内容を確認のうえ再提出してください。',
+    async (reportId: string, reason: string) => {
+      const rejectReason = reason || '内容を確認のうえ再提出してください。'
+      if (live) {
+        try {
+          await rejectReportDoc(reportId, rejectReason)
+        } catch (err) {
+          return { ok: false, message: saveErrorMessage(err) }
+        }
+      } else {
+        setState((s) => ({
+          ...s,
+          reports: s.reports.map((r) =>
+            r.id === reportId
+              ? { ...r, status: 'rejected' as const, rejectReason }
+              : r,
+          ),
+        }))
       }
-      if (live) void patchReport(reportId, patch).catch(() => undefined)
-      setState((s) => ({
-        ...s,
-        reports: s.reports.map((r) =>
-          r.id === reportId ? { ...r, ...patch } : r,
-        ),
-      }))
+      return { ok: true, message: '差し戻しました' }
     },
     [live],
   )
 
   const createPost = useCallback(
     (title: string, body: string) => {
-      setState((s) => {
-        const post: CommunityPost = {
-          id: uid('post'),
-          authorId: s.currentCastId,
-          title,
-          body,
-          createdAt: new Date().toISOString(),
-          reactions: { like: [], useful: [], wow: [] },
-          comments: [],
-        }
-        if (live) void savePost(post).catch(() => undefined)
-        return { ...s, posts: [post, ...s.posts] }
-      })
+      const post: CommunityPost = {
+        id: uid('post'),
+        authorId: state.currentCastId,
+        title,
+        body,
+        createdAt: new Date().toISOString(),
+        reactions: { like: [], useful: [], wow: [] },
+        comments: [],
+      }
+      if (live) void savePost(post).catch(reportSaveError)
+      else setState((s) => ({ ...s, posts: [post, ...s.posts] }))
     },
-    [live],
+    [live, state.currentCastId],
   )
 
-  const addComment = useCallback((postId: string, body: string) => {
-    setState((s) => ({
-      ...s,
-      posts: s.posts.map((post) => {
-        if (post.id !== postId) return post
-        return {
-          ...post,
-          comments: [
-            ...post.comments,
-            {
-              id: uid('c'),
-              authorId: s.currentCastId,
-              body,
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        }
-      }),
-    }))
-  }, [])
+  const addComment = useCallback(
+    (postId: string, body: string) => {
+      const comment = {
+        id: uid('c'),
+        authorId: state.currentCastId,
+        body,
+        createdAt: new Date().toISOString(),
+      }
+      if (live) {
+        void saveComment(postId, comment).catch(reportSaveError)
+        return
+      }
+      setState((s) => ({
+        ...s,
+        posts: s.posts.map((post) =>
+          post.id === postId
+            ? { ...post, comments: [...post.comments, comment] }
+            : post,
+        ),
+      }))
+    },
+    [live, state.currentCastId],
+  )
 
   const toggleReaction = useCallback(
     (postId: string, kind: keyof CommunityPost['reactions']) => {
+      const me = state.currentCastId
+      const post = state.posts.find((p) => p.id === postId)
+      if (!post) return
+      const on = !post.reactions[kind].includes(me)
+      if (live) {
+        void saveReaction(postId, kind, me, on).catch(reportSaveError)
+        return
+      }
       setState((s) => ({
         ...s,
-        posts: s.posts.map((post) => {
-          if (post.id !== postId) return post
-          const list = post.reactions[kind]
-          const has = list.includes(s.currentCastId)
-          return {
-            ...post,
-            reactions: {
-              ...post.reactions,
-              [kind]: has
-                ? list.filter((id) => id !== s.currentCastId)
-                : [...list, s.currentCastId],
-            },
-          }
-        }),
+        posts: s.posts.map((p) =>
+          p.id === postId
+            ? {
+                ...p,
+                reactions: {
+                  ...p.reactions,
+                  [kind]: on
+                    ? [...p.reactions[kind], me]
+                    : p.reactions[kind].filter((id) => id !== me),
+                },
+              }
+            : p,
+        ),
       }))
     },
-    [],
+    [live, state.currentCastId, state.posts],
   )
 
   const updateSettings = useCallback(
     (patch: Partial<AppSettings>) => {
       setState((s) => {
         const settings = { ...s.settings, ...patch }
-        if (live) void saveSettingsDoc(settings).catch(() => undefined)
+        if (live) void saveSettingsDoc(settings).catch(reportSaveError)
         return { ...s, settings }
       })
     },
@@ -892,14 +981,54 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   )
 
   const setAdminUsers = useCallback(
-    (users: AdminUser[]) => {
-      setState((s) => {
-        const settings = { ...s.settings, adminUsers: users }
-        if (live) void saveSettingsDoc(settings).catch(() => undefined)
-        return { ...s, settings }
-      })
+    async (users: AdminUser[]) => {
+      if (live) {
+        try {
+          await saveAdmins(state.settings.adminUsers, users)
+        } catch (err) {
+          return {
+            ok: false,
+            message:
+              (err as { code?: string }).code === 'permission-denied'
+                ? '運営の名簿を変えられるのは owner だけです。自分自身の設定は変えられません。'
+                : saveErrorMessage(err),
+          }
+        }
+      } else {
+        setState((s) => ({
+          ...s,
+          settings: { ...s.settings, adminUsers: users },
+        }))
+      }
+      return { ok: true, message: '運営の名簿を保存しました' }
     },
-    [live],
+    [live, state.settings.adminUsers],
+  )
+
+  const updateProfile = useCallback(
+    async (input: { avatarName: string; realName: string; phone: string }) => {
+      const id = state.currentCastId
+      const avatarName = input.avatarName.trim().slice(0, 20)
+      if (!avatarName)
+        return { ok: false, message: 'アバター名を入力してください' }
+      const priv = {
+        realName: input.realName.trim().slice(0, 60),
+        phone: input.phone.trim().slice(0, 30),
+      }
+      try {
+        if (live) await savePrivateProfile(id, priv)
+      } catch (err) {
+        return { ok: false, message: saveErrorMessage(err) }
+      }
+      setState((s) => ({
+        ...s,
+        casts: s.casts.map((c) =>
+          c.id === id ? { ...c, ...priv, avatarName } : c,
+        ),
+      }))
+      return { ok: true, message: 'プロフィールを保存しました' }
+    },
+    [live, state.currentCastId],
   )
 
   const resetDemo = useCallback(() => {
@@ -1166,6 +1295,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     toggleReaction,
     updateSettings,
     setAdminUsers,
+    updateProfile,
     resetDemo,
     signInEmail,
     signUpEmail,
