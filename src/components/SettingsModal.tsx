@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { LogOut, Settings, X } from 'lucide-react'
+import { CircleCheck, LogOut, Settings, X } from 'lucide-react'
 import { getFirebaseStatus, isFirebaseConfigured } from '../lib/firebase'
 import {
   HOME_THEMES,
@@ -34,20 +34,37 @@ export function SettingsGearButton({ onBlue = false }: { onBlue?: boolean }) {
   )
 }
 
-export function ProfileForm() {
+export function ProfileForm({
+  required = false,
+  onSaved,
+}: {
+  /** 本名と電話番号も必須にする（承認待ちの人） */
+  required?: boolean
+  onSaved?: () => void
+}) {
   const { currentCast, updateProfile } = useAppStore()
   const [avatarName, setAvatarName] = useState(currentCast.avatarName)
   const [realName, setRealName] = useState(currentCast.realName)
   const [phone, setPhone] = useState(currentCast.phone)
-  const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [result, setResult] = useState<{ ok: boolean; message: string }>()
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    setMessage((await updateProfile({ avatarName, realName, phone })).message)
+    setSaving(true)
+    setResult(undefined)
+    const res = await updateProfile({ avatarName, realName, phone })
+    setSaving(false)
+    setResult(res)
+    if (res.ok) onSaved?.()
   }
 
   return (
-    <form onSubmit={(e) => void onSubmit(e)} className="space-y-3">
+    <form
+      onSubmit={(e) => void onSubmit(e)}
+      onChange={() => setResult(undefined)}
+      className="space-y-3"
+    >
       <label className="block text-xs font-bold text-[var(--color-cast-muted)]">
         アバター名（ほかのキャストにも見えます）
         <input
@@ -61,6 +78,7 @@ export function ProfileForm() {
       <label className="block text-xs font-bold text-[var(--color-cast-muted)]">
         本名（運営だけに見えます）
         <input
+          required={required}
           maxLength={60}
           autoComplete="name"
           value={realName}
@@ -72,6 +90,7 @@ export function ProfileForm() {
         電話番号（運営だけに見えます）
         <input
           type="tel"
+          required={required}
           maxLength={30}
           autoComplete="tel"
           value={phone}
@@ -81,13 +100,22 @@ export function ProfileForm() {
       </label>
       <button
         type="submit"
-        className="w-full rounded-[14px] bg-[#1e4fd6] py-2.5 text-sm font-bold text-white"
+        disabled={saving}
+        className="w-full rounded-[14px] bg-[#1e4fd6] py-2.5 text-sm font-bold text-white disabled:opacity-60"
       >
-        プロフィールを保存
+        {saving ? '保存しています…' : 'プロフィールを保存'}
       </button>
-      {message && (
-        <p role="status" className="text-xs font-semibold text-slate-600">
-          {message}
+      {result && (
+        <p
+          role="status"
+          className={`flex items-center justify-center gap-2 rounded-[14px] px-3 py-3 text-sm font-bold ${
+            result.ok
+              ? 'bg-emerald-50 text-emerald-800'
+              : 'bg-rose-50 text-rose-700'
+          }`}
+        >
+          {result.ok && <CircleCheck className="h-5 w-5 shrink-0" />}
+          {result.message}
         </p>
       )}
     </form>

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { LoaderCircle } from 'lucide-react'
 import { isFirebaseConfigured } from '../lib/firebase'
 import { useAppStore } from '../store/AppStore'
 
@@ -31,7 +32,8 @@ export function LoginPreview() {
         ? await signInEmail(email, password)
         : await signUpEmail(email, password, displayName)
     setBusy(false)
-    setAuthMsg(result.message)
+    // 成功したら画面が切り替わる。読み込みの失敗は state.authError に出る
+    if (!result.ok) setAuthMsg(result.message)
   }
 
   async function onGoogle() {
@@ -39,13 +41,19 @@ export function LoginPreview() {
     setAuthMsg(null)
     const result = await signInGoogle()
     setBusy(false)
-    setAuthMsg(result.message)
+    if (!result.ok) setAuthMsg(result.message)
   }
 
   if (!state.authReady && isLive) {
     return (
       <div className="mx-auto flex min-h-[calc(100vh-57px)] max-w-md items-center justify-center px-4">
-        <p className="text-sm font-bold text-slate-500">認証を確認中…</p>
+        <p
+          role="status"
+          className="flex flex-col items-center gap-3 text-sm font-bold text-slate-600"
+        >
+          <LoaderCircle className="h-8 w-8 animate-spin text-[#1e4fd6]" />
+          読み込んでいます。少しお待ちください…
+        </p>
       </div>
     )
   }
@@ -166,7 +174,10 @@ export function LoginPreview() {
               </button>
 
               {(authMsg || state.authError) && (
-                <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                <p
+                  role="alert"
+                  className="rounded-xl bg-rose-50 px-3 py-2.5 text-sm font-bold text-rose-700"
+                >
                   {authMsg || state.authError}
                 </p>
               )}

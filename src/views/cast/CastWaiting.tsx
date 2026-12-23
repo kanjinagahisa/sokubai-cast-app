@@ -1,4 +1,5 @@
-import { LogOut } from 'lucide-react'
+import { useState } from 'react'
+import { CircleCheck, LogOut } from 'lucide-react'
 import { ProfileForm } from '../../components/SettingsModal'
 import { useAppStore } from '../../store/AppStore'
 
@@ -6,21 +7,53 @@ import { useAppStore } from '../../store/AppStore'
 export function CastWaiting() {
   const { currentCast, signOut } = useAppStore()
   const paused = currentCast.utageStatus === 'paused'
+  const [editing, setEditing] = useState(
+    !currentCast.realName || !currentCast.phone,
+  )
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
       <div className="space-y-5 rounded-[28px] bg-white p-6 shadow-elevated ring-1 ring-[var(--color-cast-border)]">
         <div>
           <h1 className="font-display text-xl font-black">
-            {paused ? 'ご利用を停止しています' : '運営の承認をお待ちください'}
+            {paused
+              ? 'ご利用を停止しています'
+              : editing
+                ? 'あと少しで登録完了です'
+                : '運営の承認をお待ちください'}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             {paused
               ? '再開については、運営にお問い合わせください。'
-              : '登録ありがとうございます。運営が確認できるよう、本名と電話番号を入れて保存してください。承認されると、この画面が自動でホームに変わります。'}
+              : editing
+                ? '運営が確認できるよう、本名と電話番号を入れて保存してください。'
+                : '承認されると、この画面が自動でホームに変わります。'}
           </p>
         </div>
-        {!paused && <ProfileForm />}
+        {!paused && editing && (
+          <ProfileForm required onSaved={() => setEditing(false)} />
+        )}
+        {!paused && !editing && (
+          <div
+            role="status"
+            className="space-y-3 rounded-[20px] bg-emerald-50 p-5 text-center text-emerald-900"
+          >
+            <CircleCheck className="mx-auto h-12 w-12 text-emerald-600" />
+            <p className="text-base font-black">登録が完了しました</p>
+            <p className="text-sm">
+              {currentCast.realName}さん（{currentCast.avatarName}）
+              <br />
+              {currentCast.phone}
+            </p>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="text-sm font-bold underline"
+            >
+              内容を直す
+            </button>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => void signOut()}

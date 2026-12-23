@@ -47,6 +47,7 @@ import {
 } from '../lib/bonuses'
 import { isFirebaseConfigured } from '../lib/firebase'
 import {
+  authErrorMessage,
   signInWithEmail,
   signInWithGoogle,
   signOut as firebaseSignOut,
@@ -266,36 +267,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           }))
           return
         }
-        try {
-          if (profile.role === 'cast') {
-            await ensureCastProfile(profile.uid, profile.avatarName)
-            setState((s) => ({
-              ...s,
-              authUser: profile,
-              authReady: true,
-              role: 'cast',
-              currentCastId: profile.uid,
-              activeChatCastId: profile.uid,
-              authError: null,
-            }))
-          } else {
-            setState((s) => ({
-              ...s,
-              authUser: profile,
-              authReady: true,
-              role: 'admin',
-              authError: null,
-            }))
-          }
-        } catch (err) {
-          setState((s) => ({
-            ...s,
-            authReady: true,
-            authError:
-              err instanceof Error ? err.message : 'プロフィール初期化に失敗',
-          }))
-        }
+        // 読み込みの失敗は subscribeAuth がまとめて受ける
+        if (profile.role === 'cast')
+          await ensureCastProfile(profile.uid, profile.avatarName)
+        setState((s) => ({
+          ...s,
+          authUser: profile,
+          authReady: true,
+          authError: null,
+          ...(profile.role === 'cast'
+            ? {
+                role: 'cast' as const,
+                currentCastId: profile.uid,
+                activeChatCastId: profile.uid,
+              }
+            : { role: 'admin' as const }),
+        }))
       },
+      () => setState((s) => ({ ...s, authReady: false, authError: null })),
       (message) =>
         setState((s) => ({ ...s, authReady: true, authError: message })),
     )
@@ -1087,7 +1076,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           c.id === id ? { ...c, ...priv, avatarName } : c,
         ),
       }))
-      return { ok: true, message: 'プロフィールを保存しました' }
+      return { ok: true, message: '保存しました' }
     },
     [live, state.currentCastId],
   )
@@ -1105,7 +1094,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       return {
         ok: false,
-        message: err instanceof Error ? err.message : 'ログインに失敗しました',
+        message: authErrorMessage(err),
       }
     }
   }, [])
@@ -1118,8 +1107,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         return {
           ok: false,
-          message:
-            err instanceof Error ? err.message : '新規登録に失敗しました',
+          message: authErrorMessage(err),
         }
       }
     },
@@ -1133,8 +1121,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       return {
         ok: false,
-        message:
-          err instanceof Error ? err.message : 'Googleログインに失敗しました',
+        message: authErrorMessage(err),
       }
     }
   }, [])
