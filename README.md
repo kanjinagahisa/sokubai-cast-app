@@ -33,7 +33,9 @@ cp .env.example .env
 必要な変数:
 
 - `VITE_FIREBASE_API_KEY`
-- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_AUTH_DOMAIN`（アプリを開くアドレスと同じにする。本番は `sokubai-cast.web.app`。
+  違うアドレスにすると iPhone で Google ログインが失敗する。変えるときは先に、Google Cloud の
+  OAuth クライアントの「承認済みのリダイレクト URI」に `https://<アドレス>/__/auth/handler` を足す）
 - `VITE_FIREBASE_PROJECT_ID`
 - `VITE_FIREBASE_STORAGE_BUCKET`
 - `VITE_FIREBASE_MESSAGING_SENDER_ID`
