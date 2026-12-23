@@ -153,18 +153,13 @@
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
 
-  /* 実績レポート：入力は2列、右に提出履歴 */
+  /* 実績レポート：入力は2列 */
   .wa-reports {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-    gap: 14px 20px;
-    align-items: start;
+    gap: 14px;
   }
   .wa-reports > * {
     margin-block: 0 !important;
-  }
-  .wa-reports > .wa-title {
-    grid-column: 1 / -1;
   }
   .wa-report-form {
     display: grid;
@@ -343,9 +338,6 @@
   }
   .wa-shop .gacha-banner button {
     padding-block: 7px !important;
-  }
-  .wa-reports {
-    grid-template-columns: 1fr;
   }
   .wa-hub {
     grid-template-columns: 104px minmax(0, 1fr);
