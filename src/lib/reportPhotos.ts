@@ -1,3 +1,6 @@
+// 使うときに読み込む形（import()）にすると、アプリの更新前から開いたままの画面で
+// 部品のファイルが見つからず、写真の表示も送信も失敗する。最初にまとめて読み込む
+import * as storage from 'firebase/storage'
 import { app, isFirebaseConfigured } from './firebase'
 
 /** 実績レポートに付けるイベント画像。
@@ -66,12 +69,11 @@ function photoDb<T>(
   })
 }
 
-async function storageRef(path: string) {
-  const storage = await import('firebase/storage')
+function storageRef(path: string) {
   const bucket = storage.getStorage(app!)
   if (import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS)
     storage.connectStorageEmulator(bucket, '127.0.0.1', 9199)
-  return { storage, ref: storage.ref(bucket, path) }
+  return storage.ref(bucket, path)
 }
 
 /** 保存して、レポートに記録する保存先の一覧を返す。1枚でも失敗したら例外になる */
@@ -87,8 +89,7 @@ export async function saveReportPhotos(
   if (isFirebaseConfigured) {
     await Promise.all(
       files.map(async ({ path, photo }) => {
-        const { storage, ref } = await storageRef(path)
-        await storage.uploadBytes(ref, photo.blob, {
+        await storage.uploadBytes(storageRef(path), photo.blob, {
           contentType: 'image/jpeg',
         })
       }),
@@ -103,8 +104,7 @@ export async function saveReportPhotos(
 
 export async function loadReportPhoto(path: string): Promise<string> {
   if (isFirebaseConfigured) {
-    const { storage, ref } = await storageRef(path)
-    return storage.getDownloadURL(ref)
+    return storage.getDownloadURL(storageRef(path))
   }
   const url = await photoDb<string>('readonly', (store) => store.get(path))
   if (!url) throw new Error('この端末に画像がありません')
@@ -116,8 +116,7 @@ export async function removeReportPhotos(paths: string[]): Promise<void> {
   if (isFirebaseConfigured) {
     await Promise.all(
       paths.map(async (path) => {
-        const { storage, ref } = await storageRef(path)
-        await storage.deleteObject(ref)
+        await storage.deleteObject(storageRef(path))
       }),
     )
     return
