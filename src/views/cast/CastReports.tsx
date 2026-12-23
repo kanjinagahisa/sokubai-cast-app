@@ -20,6 +20,7 @@ import type {
   ProductivityMetrics,
   ReportStatus,
 } from '../../types'
+import { NumberField } from '../../components/NumberField'
 
 const emptyMetrics = (): ProductivityMetrics => ({
   salesUpTo3000: 0,
@@ -152,12 +153,11 @@ export function CastReports() {
                     ×{formatPoints(weights[key])}pt
                   </span>
                 </label>
-                <input
-                  type="number"
+                <NumberField
                   min={0}
                   step={1}
                   value={metrics[key]}
-                  onChange={(e) => setMetric(key, Number(e.target.value))}
+                  onChange={(n) => setMetric(key, n)}
                   className="field !w-20 !py-1.5 text-right"
                 />
               </div>

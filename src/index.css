@@ -907,3 +907,13 @@
   line-height: 1;
   font-weight: 700;
 }
+
+/* iPhoneは、文字が16pxより小さい入力欄を押すと画面を拡大し、そのまま戻らない。
+   指で使う端末では、入力欄の文字をすべて16pxにして防ぐ */
+@media (pointer: coarse) {
+  input:not(#\#),
+  select:not(#\#),
+  textarea:not(#\#) {
+    font-size: 16px;
+  }
+}

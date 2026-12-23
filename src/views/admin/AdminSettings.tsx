@@ -14,6 +14,7 @@ import type {
   OverallRank,
   ProductivityMetrics,
 } from '../../types'
+import { NumberField } from '../../components/NumberField'
 
 function ProvisionalBadge() {
   return (
@@ -88,15 +89,14 @@ export function AdminSettings() {
               <span className="text-xs font-semibold text-slate-600">
                 {rank} 以上
               </span>
-              <input
-                type="number"
+              <NumberField
                 min={0}
                 value={s.rankThresholds[rank]}
-                onChange={(e) =>
+                onChange={(n) =>
                   updateSettings({
                     rankThresholds: {
                       ...s.rankThresholds,
-                      [rank]: Number(e.target.value),
+                      [rank]: n,
                     },
                   })
                 }
@@ -143,14 +143,11 @@ export function AdminSettings() {
           <span className="text-xs font-semibold text-slate-600">
             指名料（円）
           </span>
-          <input
-            type="number"
+          <NumberField
             min={0}
             step={1000}
             value={s.nominationFeeYen}
-            onChange={(e) =>
-              updateSettings({ nominationFeeYen: Number(e.target.value) })
-            }
+            onChange={(n) => updateSettings({ nominationFeeYen: n })}
             className="field mt-1"
           />
         </label>
@@ -181,8 +178,7 @@ export function AdminSettings() {
                   <span className="text-[11px] font-semibold text-slate-600">
                     しきい値（pt以上）
                   </span>
-                  <input
-                    type="number"
+                  <NumberField
                     min={0}
                     step={1}
                     value={
@@ -190,11 +186,11 @@ export function AdminSettings() {
                         rank as keyof typeof s.dailyWagePointThresholds
                       ]
                     }
-                    onChange={(e) =>
+                    onChange={(n) =>
                       updateSettings({
                         dailyWagePointThresholds: {
                           ...s.dailyWagePointThresholds,
-                          [rank]: Number(e.target.value),
+                          [rank]: n,
                         },
                       })
                     }
@@ -210,16 +206,15 @@ export function AdminSettings() {
                 <span className="text-[11px] font-semibold text-slate-600">
                   日当（円）
                 </span>
-                <input
-                  type="number"
+                <NumberField
                   min={0}
                   step={1000}
                   value={s.dailyWageLadder[rank]}
-                  onChange={(e) =>
+                  onChange={(n) =>
                     updateSettings({
                       dailyWageLadder: {
                         ...s.dailyWageLadder,
-                        [rank]: Number(e.target.value),
+                        [rank]: n,
                       },
                     })
                   }
@@ -250,16 +245,15 @@ export function AdminSettings() {
               <span className="text-xs font-semibold text-slate-600">
                 {PRODUCTIVITY_METRIC_LABELS[key]}
               </span>
-              <input
-                type="number"
+              <NumberField
                 min={0}
                 step={0.1}
                 value={s.productivityWeights[key]}
-                onChange={(e) =>
+                onChange={(n) =>
                   updateSettings({
                     productivityWeights: {
                       ...s.productivityWeights,
-                      [key]: Number(e.target.value),
+                      [key]: n,
                     },
                   })
                 }

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useAppStore } from '../../store/AppStore'
 import type { JobPosting, ProductCategory } from '../../types'
 import { CATEGORIES, AREAS } from '../../lib/ranks'
+import { NumberField } from '../../components/NumberField'
 
 const emptyForm = {
   title: '',
@@ -161,14 +162,11 @@ export function AdminJobs() {
         </label>
         <label className="block text-xs font-bold text-slate-600">
           人数
-          <input
-            type="number"
+          <NumberField
             min={1}
             className="field mt-1"
             value={form.headcount}
-            onChange={(e) =>
-              setForm((f) => ({ ...f, headcount: Number(e.target.value) }))
-            }
+            onChange={(n) => setForm((f) => ({ ...f, headcount: n }))}
           />
         </label>
         <label className="block text-xs font-bold text-slate-600">
