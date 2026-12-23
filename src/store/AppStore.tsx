@@ -11,6 +11,7 @@ import {
 import { flushSync } from 'react-dom'
 import {
   clearDemoPhotos,
+  removeReportPhotos,
   saveReportPhotos,
   type ReportPhoto,
 } from '../lib/reportPhotos'
@@ -63,6 +64,7 @@ import {
   listenReports,
   listenSettings,
   patchReport,
+  removeReport,
   saveJob,
   savePost,
   saveReport,
@@ -114,6 +116,10 @@ interface AppStoreValue {
     notes: string
     photos: ReportPhoto[]
   }) => Promise<{ ok: boolean; message: string }>
+  /** 承認待ちのレポートを、出した本人が取り消す */
+  withdrawReport: (
+    reportId: string,
+  ) => Promise<{ ok: boolean; message: string }>
   approveReport: (reportId: string) => void
   rejectReport: (reportId: string, reason: string) => void
   createPost: (title: string, body: string) => void
@@ -725,6 +731,29 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [live, state.currentCastId],
   )
 
+  const withdrawReport = useCallback(
+    async (reportId: string) => {
+      const report = state.reports.find((r) => r.id === reportId)
+      if (!report || report.status !== 'pending')
+        return { ok: false, message: '承認待ちのレポートだけ取り消せます' }
+      try {
+        if (live) await removeReport(reportId)
+      } catch {
+        return {
+          ok: false,
+          message: '取り消せませんでした。通信を確認して、もう一度お試しください。',
+        }
+      }
+      void removeReportPhotos(report.photoPaths ?? []).catch(() => undefined)
+      setState((s) => ({
+        ...s,
+        reports: s.reports.filter((r) => r.id !== reportId),
+      }))
+      return { ok: true, message: 'レポートを取り消しました' }
+    },
+    [live, state.reports],
+  )
+
   const approveReport = useCallback(
     (reportId: string) => {
       setState((s) => {
@@ -1129,6 +1158,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     runGacha,
     clearGacha,
     submitReport,
+    withdrawReport,
     approveReport,
     rejectReport,
     createPost,

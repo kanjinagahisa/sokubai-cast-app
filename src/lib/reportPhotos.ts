@@ -108,6 +108,22 @@ export async function loadReportPhoto(path: string): Promise<string> {
   return url
 }
 
+export async function removeReportPhotos(paths: string[]): Promise<void> {
+  if (paths.length === 0) return
+  if (isFirebaseConfigured) {
+    await Promise.all(
+      paths.map(async (path) => {
+        const { storage, ref } = await storageRef(path)
+        await storage.deleteObject(ref)
+      }),
+    )
+    return
+  }
+  await photoDb('readwrite', (store) => {
+    for (const path of paths) store.delete(path)
+  })
+}
+
 export async function clearDemoPhotos(): Promise<void> {
   await photoDb('readwrite', (store) => {
     store.clear()

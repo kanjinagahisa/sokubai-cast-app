@@ -137,7 +137,10 @@ export function loadState(): AppState {
           ? parsed.settings.adminUsers
           : DEFAULT_SETTINGS.adminUsers,
       },
-      reports: (parsed.reports ?? seed.reports).map(normalizeReport),
+      // rep-1 は以前の見本に入っていた仮のレポート。保存済みのデータからも外す
+      reports: (parsed.reports ?? seed.reports)
+        .filter((r) => r.id !== 'rep-1')
+        .map(normalizeReport),
       jobs: parsed.jobs?.length ? parsed.jobs : seed.jobs,
       applications: parsed.applications?.length
         ? parsed.applications

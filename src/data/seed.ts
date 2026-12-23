@@ -389,26 +389,6 @@ const casts: CastProfile[] = [
 
 const reports: PerformanceReport[] = [
   withMetrics({
-    id: 'rep-1',
-    castId: 'cast-haru',
-    date: '2026-03-08',
-    venue: 'ゆめタウン博多',
-    category: '食品・飲料',
-    metrics: {
-      salesUpTo3000: 18,
-      sales3001to10000: 8,
-      sales10001to30000: 3,
-      salesOver30001: 1,
-      dedicatedQrTransitions: 42,
-      officialLineValidRegs: 14,
-    },
-    notes: '試食コーナーで声かけ改善。',
-    status: 'pending',
-    rejectReason: null,
-    fraudAlerts: [],
-    submittedAt: '2026-03-08T18:40:00+09:00',
-  }),
-  withMetrics({
     id: 'rep-2',
     castId: 'cast-momo',
     date: '2026-03-08',

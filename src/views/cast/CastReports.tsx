@@ -8,11 +8,18 @@ import {
   formatPoints,
   wageRankThresholdLabel,
 } from '../../lib/ranks'
-import { ReportPhotoPicker } from '../../components/ReportPhotos'
+import {
+  ReportPhotoList,
+  ReportPhotoPicker,
+} from '../../components/ReportPhotos'
 import { PageTitle, useToast } from '../../components/WaParts'
 import type { ReportPhoto } from '../../lib/reportPhotos'
 import { useAppStore } from '../../store/AppStore'
-import type { ProductCategory, ProductivityMetrics } from '../../types'
+import type {
+  ProductCategory,
+  ProductivityMetrics,
+  ReportStatus,
+} from '../../types'
 
 const emptyMetrics = (): ProductivityMetrics => ({
   salesUpTo3000: 0,
@@ -24,7 +31,8 @@ const emptyMetrics = (): ProductivityMetrics => ({
 })
 
 export function CastReports() {
-  const { state, submitReport } = useAppStore()
+  const { state, currentCast, submitReport, withdrawReport } = useAppStore()
+  const myReports = state.reports.filter((r) => r.castId === currentCast.id)
   const weights = state.settings.productivityWeights
 
   const [date, setDate] = useState(() =>
@@ -39,6 +47,7 @@ export function CastReports() {
   const [sending, setSending] = useState(false)
   // 提出するたびに画像の欄を新しくして、前の注意書きを残さない
   const [submitted, setSubmitted] = useState(0)
+  const [removingId, setRemovingId] = useState<string | null>(null)
   const [toastView, showToast] = useToast()
 
   const estimated = useMemo(
@@ -212,6 +221,84 @@ export function CastReports() {
         </button>
       </form>
 
+      <section>
+        <h2 className="wa-heading">提出履歴</h2>
+        <ul className="space-y-2">
+          {myReports.map((report) => (
+            <li key={report.id} className="wa-paper p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-sm font-bold text-slate-900">
+                    {report.venue} ・ {report.category}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {report.date} ・ 試算{' '}
+                    {formatPoints(report.estimatedDailyPoints)} pt
+                    {report.pointsAwarded > 0
+                      ? ` ・ 確定 +${formatPoints(report.pointsAwarded)} pt`
+                      : ''}
+                    {report.dailyWageRank
+                      ? ` ・ 日当 ${report.dailyWageRank}`
+                      : ''}
+                  </p>
+                </div>
+                <StatusBadge status={report.status} />
+              </div>
+              {report.notes && (
+                <p className="mt-2 text-xs text-slate-600">{report.notes}</p>
+              )}
+              <ReportPhotoList paths={report.photoPaths} />
+              {report.rejectReason && (
+                <p className="mt-2 rounded-lg bg-rose-50 px-2 py-1.5 text-xs text-rose-700">
+                  差し戻し理由: {report.rejectReason}
+                </p>
+              )}
+              {report.status === 'pending' && (
+                <div className="mt-2 flex items-center justify-end gap-2 text-xs">
+                  {removingId === report.id ? (
+                    <>
+                      <span className="mr-auto font-bold">
+                        このレポートを消しますか？
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-cast-pearl !px-3 !py-1.5 !text-xs"
+                        onClick={() => setRemovingId(null)}
+                      >
+                        やめる
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-cast-primary !px-3 !py-1.5 !text-xs"
+                        onClick={async () => {
+                          setRemovingId(null)
+                          showToast((await withdrawReport(report.id)).message)
+                        }}
+                      >
+                        消す
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn-cast-pearl !px-3 !py-1.5 !text-xs"
+                      onClick={() => setRemovingId(report.id)}
+                    >
+                      提出を取り消す
+                    </button>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+          {myReports.length === 0 && (
+            <li className="rounded-2xl bg-slate-50 p-4 text-center text-sm text-slate-500">
+              提出したレポートがここに表示されます
+            </li>
+          )}
+        </ul>
+      </section>
+
       {toastView}
     </div>
   )
@@ -225,5 +312,21 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
       </span>
       {children}
     </label>
+  )
+}
+
+function StatusBadge({ status }: { status: ReportStatus }) {
+  const map = {
+    pending: { label: '承認待ち', className: 'bg-amber-100 text-amber-800' },
+    approved: { label: '承認済み', className: 'bg-teal-100 text-teal-800' },
+    rejected: { label: '差し戻し', className: 'bg-rose-100 text-rose-800' },
+  } as const
+  const item = map[status]
+  return (
+    <span
+      className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${item.className}`}
+    >
+      {item.label}
+    </span>
   )
 }

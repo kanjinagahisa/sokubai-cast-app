@@ -77,7 +77,9 @@ service cloud.firestore {
         || (isOwnerUid(resource.data.castId)
             && resource.data.status == 'pending'
             && request.resource.data.castId == resource.data.castId);
-      allow delete: if isAdmin();
+      // 承認待ちの間だけ、出した本人が取り消せる
+      allow delete: if isAdmin()
+        || (isOwnerUid(resource.data.castId) && resource.data.status == 'pending');
     }
 
     // Community posts

@@ -1,5 +1,6 @@
 import {
   addDoc,
+  deleteDoc,
   collection,
   doc,
   getDoc,
@@ -266,6 +267,10 @@ export async function saveReport(report: PerformanceReport): Promise<void> {
   const db = requireDb()
   const { id, ...rest } = report
   await setDoc(doc(db, 'reports', id), rest)
+}
+
+export async function removeReport(id: string): Promise<void> {
+  await deleteDoc(doc(requireDb(), 'reports', id))
 }
 
 export async function patchReport(
