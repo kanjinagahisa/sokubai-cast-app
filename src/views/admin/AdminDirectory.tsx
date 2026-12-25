@@ -10,9 +10,12 @@ import {
   AREAS,
   CATEGORIES,
   approvedPoints,
+  areasLabel,
   EXHIBITOR_FEE,
+  hasScores,
   hourlyStepIndex,
   isRestrictedForNormalAssignment,
+  NOT_ENTERED,
   pointsToRank,
   RANK_ORDER,
   STAFF_TYPE_LABELS,
@@ -55,7 +58,7 @@ export function AdminDirectory() {
           return false
         if (
           categoryFilter !== 'すべて' &&
-          cast.categoryScores[categoryFilter] < 60
+          cast.categoryScores[categoryFilter] <= 0
         )
           return false
         return true
@@ -236,7 +239,12 @@ function TalentDeck({
   const sortedForGenre = [...casts].sort(
     (a, b) => genreScore(b, genre) - genreScore(a, genre),
   )
-  const bestMatchIds = new Set(sortedForGenre.slice(0, 3).map((c) => c.id))
+  const bestMatchIds = new Set(
+    sortedForGenre
+      .slice(0, 3)
+      .filter((c) => genreScore(c, genre) > 0)
+      .map((c) => c.id),
+  )
   const displayCasts = [...casts].sort((a, b) => {
     const aBest = bestMatchIds.has(a.id) ? 1 : 0
     const bBest = bestMatchIds.has(b.id) ? 1 : 0
@@ -343,6 +351,7 @@ function TalentDeck({
             const topCats = [...CATEGORIES]
               .sort((a, b) => cast.categoryScores[b] - cast.categoryScores[a])
               .slice(0, 3)
+              .filter((cat) => cast.categoryScores[cat] > 0)
             const active = selected?.id === cast.id
             const isBest = bestMatchIds.has(cast.id)
             return (
@@ -372,7 +381,7 @@ function TalentDeck({
                     </div>
                     <p className="mt-1 flex items-center gap-1 text-xs text-white/70">
                       <MapPin className="h-3 w-3" />
-                      {cast.areas.join('・')}
+                      {areasLabel(cast.areas)}
                     </p>
                     <p className="mt-2 text-[10px] font-bold tracking-[0.14em] text-[var(--color-biz-accent)]">
                       {stageLabel(tier)} CAST
@@ -380,6 +389,11 @@ function TalentDeck({
                   </div>
                 </div>
                 <div className="space-y-3 p-4">
+                  {topCats.length === 0 && (
+                    <p className="rounded-[14px] bg-[var(--color-biz-bg)] px-2 py-4 text-center text-xs font-semibold text-[var(--color-biz-muted)]">
+                      得意な商材: まだ実績なし
+                    </p>
+                  )}
                   <div className="grid grid-cols-3 gap-2">
                     {topCats.map((cat) => (
                       <div
@@ -400,7 +414,7 @@ function TalentDeck({
                       累計 {cast.points.toLocaleString()} pt
                     </span>
                     <span className="text-[var(--color-biz-muted)]">
-                      {cast.availability}
+                      {cast.availability || NOT_ENTERED}
                     </span>
                   </div>
                   {cast.nominationEligible ? (
@@ -415,7 +429,7 @@ function TalentDeck({
                     </div>
                   ) : (
                     <div className="rounded-full bg-[var(--color-biz-bg)] px-3 py-1.5 text-center text-[11px] font-semibold text-[var(--color-biz-muted)]">
-                      優秀キャスト
+                      {topCats.length > 0 ? '優秀キャスト' : '新人キャスト'}
                     </div>
                   )}
                 </div>
@@ -441,16 +455,19 @@ function TalentDeck({
                   />
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-biz-muted)]">
-                  {selected.areas.join('・')} · {selected.availability}
+                  {areasLabel(selected.areas)} ·{' '}
+                  {selected.availability || NOT_ENTERED}
                 </p>
               </div>
             </div>
             <div className="mt-4">
-              <CategoryChart
-                scores={selected.categoryScores}
-                compact
-                tone="biz"
-              />
+              {hasScores(selected.categoryScores) && (
+                <CategoryChart
+                  scores={selected.categoryScores}
+                  compact
+                  tone="biz"
+                />
+              )}
             </div>
             <CategoryBars
               scores={selected.categoryScores}
@@ -526,7 +543,7 @@ function InternalCard({
               {cast.realName} ・ {cast.phone}
             </p>
             <p className="mt-1 text-xs text-[var(--color-biz-text)]">
-              {cast.areas.join('・')} ・ 累計 {cast.points.toLocaleString()} pt
+              {areasLabel(cast.areas)} ・ 累計 {cast.points.toLocaleString()} pt
             </p>
           </div>
         </div>
@@ -554,7 +571,7 @@ function InternalCard({
         <CategoryBars scores={cast.categoryScores} tone="biz" emphasizeTop />
         <div className="flex flex-wrap gap-2 text-[11px]">
           <span className="rounded-full bg-[var(--color-biz-bg)] px-2.5 py-1 font-semibold">
-            稼働: {cast.availability}
+            働ける日: {cast.availability || NOT_ENTERED}
           </span>
           {cast.nominationEligible && (
             <span className="chip-biz">

@@ -1,6 +1,7 @@
 import type {
   AppSettings,
   CastProfile,
+  CategoryScores,
   DailyWageRank,
   FraudAlert,
   HourlyStep,
@@ -25,6 +26,26 @@ export const CATEGORIES = [
 ] as const
 
 export const AREAS = ['福岡', '北九州', '関西', '関東', '九州その他'] as const
+
+/** 働ける日。casts.availability には「土曜・日曜」のようにつないで保存する */
+export const WORK_DAYS = ['平日', '土曜', '日曜', '祝日'] as const
+
+/** 登録したての人や、入れる欄がなかったころに登録した人は空 */
+export const NOT_ENTERED = '未入力'
+
+export function areasLabel(areas: string[]): string {
+  return areas.join('・') || NOT_ENTERED
+}
+
+/** 得意度は0から始まり、レポートが承認されると増える */
+export function hasScores(scores: CategoryScores): boolean {
+  return CATEGORIES.some((cat) => scores[cat] > 0)
+}
+
+/** 承認したレポート1件で増える得意度。10ptで1、少なくても1 */
+export function scoreGainFromPoints(points: number): number {
+  return points > 0 ? Math.max(1, Math.round(points / 10)) : 0
+}
 
 export const EMPTY_METRICS: ProductivityMetrics = {
   salesUpTo3000: 0,
@@ -62,7 +83,8 @@ export const PROVISIONAL_LABEL = '仮値（要すり合わせ）'
 export const DEFAULT_SETTINGS: AppSettings = {
   // 総合ランクは設計書どおり未確定のたたき台
   rankThresholds: { S: 5000, A: 2500, B: 1000, C: 400, D: 100 },
-  minRankForNormalAssignment: 'D',
+  // 新人（E）も通常案件に入れる
+  minRankForNormalAssignment: 'E',
   nominationFeeYen: 15000,
   // 日当額・しきい値は確定ベース
   dailyWageLadder: { C: 15000, B: 20000, A: 25000, S: 30000 },

@@ -7,7 +7,7 @@ import {
   ResponsiveContainer,
 } from 'recharts'
 import type { CategoryScores } from '../types'
-import { CATEGORIES } from '../lib/ranks'
+import { CATEGORIES, hasScores } from '../lib/ranks'
 
 export function CategoryChart({
   scores,
@@ -69,6 +69,19 @@ export function CategoryBars({
   tone?: 'cast' | 'biz'
   emphasizeTop?: boolean
 }) {
+  if (!hasScores(scores))
+    return (
+      <p
+        className={`rounded-xl px-3 py-4 text-center text-xs font-semibold ${
+          tone === 'biz'
+            ? 'bg-[var(--color-biz-bg)] text-[var(--color-biz-muted)]'
+            : 'bg-black/5 text-[var(--color-cast-muted)]'
+        }`}
+      >
+        得意な商材: まだ実績なし
+      </p>
+    )
+
   const sorted = [...CATEGORIES].sort((a, b) => scores[b] - scores[a])
   const top = sorted[0]
 
@@ -98,7 +111,7 @@ export function CategoryBars({
                   tone === 'biz' ? 'text-[#182438]' : 'text-[#202C43]'
                 }`}
               >
-                {scores[cat]}
+                {scores[cat] || '—'}
               </span>
             </div>
             <div

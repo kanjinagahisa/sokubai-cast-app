@@ -36,13 +36,13 @@ import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
 import { SAMPLE_JOBS } from '../data/sampleJobs'
 import { requireDb } from './firebase'
 
-/** はじめの得意度。firestore.rules にも同じ数字がある（変えるときは両方直す） */
+/** はじめの得意度（実績が出るまで0）。firestore.rules にも同じ数字がある（変えるときは両方直す） */
 const STARTING_SCORES: CategoryScores = {
-  '食品・飲料': 40,
-  '健康グッズ': 35,
-  '美容・コスメ': 30,
-  '家電・ガジェット': 25,
-  'サービス案内': 35,
+  '食品・飲料': 0,
+  '健康グッズ': 0,
+  '美容・コスメ': 0,
+  '家電・ガジェット': 0,
+  'サービス案内': 0,
 }
 
 /** 本人と運営だけが読める情報。users/{uid} に置き、公開プロフィールには書かない */
@@ -78,9 +78,10 @@ export async function ensureCastProfile(
     unlockedPartIds: initialMobageIds(),
     equipped: defaultLoadout(),
     speechBubble: 'よろしくね！',
-    areas: ['福岡'],
+    // 本人が登録の画面で入れる
+    areas: [],
     categoryScores: STARTING_SCORES,
-    availability: '週末中心',
+    availability: '',
     nominationEligible: false,
     utageStatus: 'onboarding',
     dailyWageHintRank: 'C',

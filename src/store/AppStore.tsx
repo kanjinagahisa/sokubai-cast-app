@@ -93,10 +93,16 @@ import {
   dailyPointsToWageRank,
   findFraudAlerts,
   isAdminEmailAllowed,
+  scoreGainFromPoints,
   STAFF_TYPE_LABELS,
   sumMetricCounts,
 } from '../lib/ranks'
 import { loadState, resetState, saveState } from '../lib/storage'
+
+type ProfileInput = Pick<
+  CastProfile,
+  'avatarName' | 'realName' | 'phone' | 'areas' | 'availability'
+>
 
 interface AppStoreValue {
   state: AppState
@@ -165,12 +171,8 @@ interface AppStoreValue {
   setAdminUsers: (
     users: AdminUser[],
   ) => Promise<{ ok: boolean; message: string }>
-  /** 自分のアバター名（公開）と、本名・電話（運営だけに見える） */
-  updateProfile: (input: {
-    avatarName: string
-    realName: string
-    phone: string
-  }) => Promise<{ ok: boolean; message: string }>
+  /** 自分のアバター名・エリア・働ける日（公開）と、本名・電話（運営だけに見える） */
+  updateProfile: (input: ProfileInput) => Promise<{ ok: boolean; message: string }>
   resetDemo: () => void
   /** Firebase Auth */
   signInEmail: (
@@ -871,7 +873,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         estimatedDailyPoints: points,
         dailyWageRank: wageRank,
       }
-      const scoreGain = Math.round(sumMetricCounts(report.metrics) / 20)
+      const scoreGain = scoreGainFromPoints(points)
       if (live) {
         try {
           await approveReportDoc(reportId, patch, scoreGain)
@@ -1082,11 +1084,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   )
 
   const updateProfile = useCallback(
-    async (input: { avatarName: string; realName: string; phone: string }) => {
+    async (input: ProfileInput) => {
       const id = state.currentCastId
       const avatarName = input.avatarName.trim().slice(0, 20)
       if (!avatarName)
         return { ok: false, message: 'アバター名を入力してください' }
+      const { areas, availability } = input
+      if (areas.length === 0)
+        return { ok: false, message: '活動できるエリアを選んでください' }
+      if (!availability)
+        return { ok: false, message: '働ける日を選んでください' }
       const priv = {
         realName: input.realName.trim().slice(0, 60),
         phone: input.phone.trim().slice(0, 30),
@@ -1099,7 +1106,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       setState((s) => ({
         ...s,
         casts: s.casts.map((c) =>
-          c.id === id ? { ...c, ...priv, avatarName } : c,
+          c.id === id ? { ...c, ...priv, avatarName, areas, availability } : c,
         ),
       }))
       return { ok: true, message: '保存しました' }

@@ -3,7 +3,7 @@ import { Crown, HeartHandshake } from 'lucide-react'
 import { MobageAvatar } from '../../components/MobageAvatar'
 import { RankBadge } from '../../components/RankBadge'
 import { CategoryBars } from '../../components/CategoryChart'
-import { AREAS, CATEGORIES, pointsToRank } from '../../lib/ranks'
+import { AREAS, areasLabel, CATEGORIES, pointsToRank } from '../../lib/ranks'
 import { PageTitle, useToast } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
 import type { ActivityArea, CastProfile, ProductCategory } from '../../types'
@@ -38,7 +38,7 @@ export function CastRankings() {
   function metricOf(cast: CastProfile) {
     return filter === 'overall'
       ? `${cast.points.toLocaleString()} Pt`
-      : `強み ${cast.categoryScores[filter]}`
+      : `強み ${cast.categoryScores[filter] || '—'}`
   }
 
   const [toastView, toast] = useToast()
@@ -193,7 +193,7 @@ export function CastRankings() {
                         <RankBadge rank={rank} size="sm" />
                       </div>
                       <p className="truncate text-xs text-[var(--color-cast-muted)]">
-                        {cast.areas.join('・')} ・ {metricOf(cast)} · 応援{' '}
+                        {areasLabel(cast.areas)} ・ {metricOf(cast)} · 応援{' '}
                         {cast.cheeredBy.length}
                       </p>
                     </div>
@@ -248,7 +248,7 @@ export function CastRankings() {
                   {selected.cheeredBy.length}
                 </p>
                 <p className="text-xs text-[var(--color-cast-muted)]">
-                  活動エリア: {selected.areas.join('・')}
+                  活動エリア: {areasLabel(selected.areas)}
                 </p>
                 {selected.id !== state.currentCastId && (
                   <button

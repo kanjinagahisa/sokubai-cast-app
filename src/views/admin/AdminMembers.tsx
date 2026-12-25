@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { UserCheck } from 'lucide-react'
+import { areasLabel, NOT_ENTERED } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
 import type { CastProfile, StaffType } from '../../types'
 
@@ -112,6 +113,10 @@ function Row({
         </p>
         <p className="text-xs break-all text-[var(--color-biz-muted)]">
           {cast.phone || '電話は未入力'} ・ {cast.email}
+        </p>
+        <p className="mt-1 text-xs font-semibold">
+          エリア: {areasLabel(cast.areas)} ・ 働ける日:{' '}
+          {cast.availability || NOT_ENTERED}
         </p>
       </div>
       <div className="flex shrink-0 flex-wrap gap-2">{children}</div>

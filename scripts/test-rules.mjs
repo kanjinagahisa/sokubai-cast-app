@@ -59,15 +59,15 @@ const cast = {
   unlockedPartIds: ['a'],
   equipped: { character: 'a' },
   speechBubble: 'よろしくね！',
-  areas: ['福岡'],
+  areas: [],
   categoryScores: {
-    '食品・飲料': 40,
-    健康グッズ: 35,
-    '美容・コスメ': 30,
-    '家電・ガジェット': 25,
-    サービス案内: 35,
+    '食品・飲料': 0,
+    健康グッズ: 0,
+    '美容・コスメ': 0,
+    '家電・ガジェット': 0,
+    サービス案内: 0,
   },
-  availability: '週末中心',
+  availability: '',
   nominationEligible: false,
   utageStatus: 'onboarding',
   dailyWageHintRank: 'C',
@@ -255,6 +255,14 @@ await ok('登録したときの保存', async () => {
   await setDoc(doc(N, 'users/new'), person('new@example.com'))
   await setDoc(doc(N, 'casts/new'), cast)
 })
+
+await no(
+  '登録時に得意度を付ける',
+  set(user('new', 'n@example.com').firestore(), 'casts/new', {
+    ...cast,
+    categoryScores: { ...cast.categoryScores, '食品・飲料': 40 },
+  }),
+)
 
 // 3. ポイントの書き換え
 await no('自分のPtを増やす', upd(M, 'casts/me', { points: 99999 }))
@@ -494,6 +502,11 @@ await ok(
   '承認待ちがアバター名を直す',
   upd(W, 'casts/wait', { avatarName: 'まち' }),
 )
+await ok(
+  '承認待ちがエリアと働ける日を入れる',
+  upd(W, 'casts/wait', { areas: ['福岡', '関東'], availability: '平日・土曜' }),
+)
+await no('承認待ちがコインを増やす', upd(W, 'casts/wait', { coins: 9999 }))
 await ok(
   '承認待ちが本名と電話を入れる',
   upd(W, 'users/wait', { realName: '佐藤', phone: '080' }),

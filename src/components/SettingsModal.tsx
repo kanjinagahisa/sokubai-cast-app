@@ -7,6 +7,7 @@ import {
   useThemeOverride,
   type HomeTheme,
 } from '../lib/homeTheme'
+import { AREAS, WORK_DAYS } from '../lib/ranks'
 import { useAppStore } from '../store/AppStore'
 import type { AppRole } from '../types'
 
@@ -34,6 +35,52 @@ export function SettingsGearButton({ onBlue = false }: { onBlue?: boolean }) {
   )
 }
 
+function isWorkDay(day: string): day is (typeof WORK_DAYS)[number] {
+  return (WORK_DAYS as readonly string[]).includes(day)
+}
+
+function CheckChips({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string
+  options: readonly string[]
+  value: readonly string[]
+  onChange: (next: string[]) => void
+}) {
+  return (
+    <fieldset>
+      <legend className="text-xs font-bold text-[var(--color-cast-muted)]">
+        {label}
+      </legend>
+      <div className="mt-1.5 flex flex-wrap gap-2">
+        {options.map((option) => (
+          <label
+            key={option}
+            className="cursor-pointer rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-bold text-slate-700 has-checked:border-[#1e4fd6] has-checked:bg-[#1e4fd6] has-checked:text-white has-focus-visible:ring-2 has-focus-visible:ring-[#1e4fd6]/50"
+          >
+            <input
+              type="checkbox"
+              className="sr-only"
+              checked={value.includes(option)}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked
+                    ? [...value, option]
+                    : value.filter((v) => v !== option),
+                )
+              }
+            />
+            {option}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 export function ProfileForm({
   required = false,
   onSaved,
@@ -46,6 +93,10 @@ export function ProfileForm({
   const [avatarName, setAvatarName] = useState(currentCast.avatarName)
   const [realName, setRealName] = useState(currentCast.realName)
   const [phone, setPhone] = useState(currentCast.phone)
+  const [areas, setAreas] = useState<string[]>(currentCast.areas)
+  const [days, setDays] = useState(() =>
+    currentCast.availability.split('・').filter(isWorkDay),
+  )
   const [saving, setSaving] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; message: string }>()
 
@@ -53,7 +104,14 @@ export function ProfileForm({
     e.preventDefault()
     setSaving(true)
     setResult(undefined)
-    const res = await updateProfile({ avatarName, realName, phone })
+    const res = await updateProfile({
+      avatarName,
+      realName,
+      phone,
+      // 選んだ順ではなく、いつも同じ順で保存する
+      areas: AREAS.filter((area) => areas.includes(area)),
+      availability: WORK_DAYS.filter((day) => days.includes(day)).join('・'),
+    })
     setSaving(false)
     setResult(res)
     if (res.ok) onSaved?.()
@@ -98,6 +156,18 @@ export function ProfileForm({
           className="field mt-1.5"
         />
       </label>
+      <CheckChips
+        label="活動できるエリア（いくつでも）"
+        options={AREAS}
+        value={areas}
+        onChange={setAreas}
+      />
+      <CheckChips
+        label="働ける日（いくつでも）"
+        options={WORK_DAYS}
+        value={days}
+        onChange={(next) => setDays(next.filter(isWorkDay))}
+      />
       <button
         type="submit"
         disabled={saving}

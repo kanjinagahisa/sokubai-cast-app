@@ -8,7 +8,10 @@ export function CastWaiting() {
   const { currentCast, signOut } = useAppStore()
   const paused = currentCast.utageStatus === 'paused'
   const [editing, setEditing] = useState(
-    !currentCast.realName || !currentCast.phone,
+    !currentCast.realName ||
+      !currentCast.phone ||
+      currentCast.areas.length === 0 ||
+      !currentCast.availability,
   )
 
   return (
@@ -26,7 +29,7 @@ export function CastWaiting() {
             {paused
               ? '再開については、運営にお問い合わせください。'
               : editing
-                ? '運営が確認できるよう、本名と電話番号を入れて保存してください。'
+                ? '本名・電話番号・活動できるエリア・働ける日を入れて保存してください。'
                 : '承認されると、この画面が自動でホームに変わります。'}
           </p>
         </div>
@@ -44,6 +47,8 @@ export function CastWaiting() {
               {currentCast.realName}さん（{currentCast.avatarName}）
               <br />
               {currentCast.phone}
+              <br />
+              {currentCast.areas.join('・')} ／ {currentCast.availability}
             </p>
             <button
               type="button"

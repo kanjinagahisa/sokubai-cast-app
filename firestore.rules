@@ -156,14 +156,15 @@ service cloud.firestore {
         && request.resource.data.cheeredBy == []
         // src/lib/firebaseData.ts の STARTING_SCORES と同じ
         && request.resource.data.categoryScores == {
-          '食品・飲料': 40, '健康グッズ': 35, '美容・コスメ': 30,
-          '家電・ガジェット': 25, 'サービス案内': 35 };
+          '食品・飲料': 0, '健康グッズ': 0, '美容・コスメ': 0,
+          '家電・ガジェット': 0, 'サービス案内': 0 };
       allow update: if isAdmin()
         || (isOwnerUid(castId)
             && castFieldsOk()
             && pointsOk()
-            // 承認されるまでは、アバター名だけ直せる
-            && (resource.data.utageStatus == 'active' || changedKeys().hasOnly(['avatarName']))
+            // 承認されるまでは、登録の画面で入れる項目だけ直せる
+            && (resource.data.utageStatus == 'active'
+              || changedKeys().hasOnly(['avatarName', 'areas', 'availability']))
             && changedKeys().hasOnly([
               'avatarName', 'points', 'coins', 'unlockedPartIds', 'equipped', 'speechBubble',
               'areas', 'availability', 'loginDayIndex', 'loginStreak', 'lastLoginClaimDate',

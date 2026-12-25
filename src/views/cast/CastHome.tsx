@@ -12,8 +12,11 @@ import {
   todayKey,
 } from '../../lib/bonuses'
 import {
+  areasLabel,
   CATEGORIES,
   getNextOverallRankProgress,
+  hasScores,
+  NOT_ENTERED,
   pointsToRank,
 } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
@@ -47,6 +50,7 @@ export function CastHome() {
   const topCategory = [...CATEGORIES].sort(
     (a, b) => currentCast.categoryScores[b] - currentCast.categoryScores[a],
   )[0]
+  const scored = hasScores(currentCast.categoryScores)
   const castIndex = Math.max(
     1,
     state.casts.findIndex((c) => c.id === currentCast.id) + 1,
@@ -200,11 +204,20 @@ export function CastHome() {
       <section className="wa-paper">
         <div className="wa-bar">
           <h2>得意な商材</h2>
-          <span className="text-xs font-bold">{topCategory}</span>
+          {scored && <span className="text-xs font-bold">{topCategory}</span>}
         </div>
-        <div className="-mb-3 overflow-hidden px-2 pt-1">
-          <CategoryRadarChart scores={currentCast.categoryScores} />
-        </div>
+        {scored ? (
+          <div className="-mb-3 overflow-hidden px-2 pt-1">
+            <CategoryRadarChart scores={currentCast.categoryScores} />
+          </div>
+        ) : (
+          <p className="px-3 py-6 text-center text-sm font-bold text-[var(--wa-sub)]">
+            まだ実績なし
+            <span className="mt-1 block text-xs">
+              実績レポートが承認されると、ここに出ます
+            </span>
+          </p>
+        )}
       </section>
 
       <PaySection />
@@ -254,7 +267,11 @@ export function CastHome() {
           </div>
           <div className="wa-row">
             <dt>活動エリア</dt>
-            <dd>{currentCast.areas.join('・')}</dd>
+            <dd>{areasLabel(currentCast.areas)}</dd>
+          </div>
+          <div className="wa-row">
+            <dt>働ける日</dt>
+            <dd>{currentCast.availability || NOT_ENTERED}</dd>
           </div>
           <div className="wa-row">
             <dt>ID</dt>
