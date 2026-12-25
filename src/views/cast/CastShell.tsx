@@ -4,6 +4,7 @@ import { useHomeTheme } from '../../lib/homeTheme'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab } from '../../types'
 import { CastGameHome } from './CastGameHome'
+import { CastAttendance } from './CastAttendance'
 import { CastHome } from './CastHome'
 import { CastDressUp } from './CastDressUp'
 import { CastShop } from './CastShop'
@@ -72,6 +73,7 @@ export function CastShell() {
         aria-hidden="true"
       />
       <div className="flex-1">
+        {state.castTab === 'attendance' && <CastAttendance />}
         {state.castTab === 'mypage' && <CastHome />}
         {state.castTab === 'dressup' && <CastDressUp />}
         {state.castTab === 'shop' && <CastShop />}

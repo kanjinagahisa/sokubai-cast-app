@@ -18,13 +18,20 @@ export type ReportStatus = 'pending' | 'approved' | 'rejected'
 export type AppRole = 'cast' | 'admin' | 'login'
 export type CastTab =
   | 'home'
+  | 'attendance'
   | 'mypage'
   | 'dressup'
   | 'shop'
   | 'ranking'
   | 'reports'
   | 'community'
-export type AdminTab = 'directory' | 'approval' | 'jobs' | 'chat' | 'settings'
+export type AdminTab =
+  | 'directory'
+  | 'approval'
+  | 'timecards'
+  | 'jobs'
+  | 'chat'
+  | 'settings'
 export type UserRole = 'cast' | 'admin'
 export type JobStatus = 'open' | 'closed' | 'draft'
 export type ApplicationStatus = 'applied' | 'accepted' | 'rejected' | 'cancelled'
@@ -242,6 +249,22 @@ export interface ChatMessage {
   createdAt: string
 }
 
+/** 勤怠の記録。1人1日1つ。時刻はISO形式で、本番ではサーバーの時計が入る */
+export interface TimeCard {
+  id: string
+  castId: string
+  /** 出勤した日（日本時間、YYYY-MM-DD） */
+  date: string
+  venue: string
+  inAt: string
+  outAt: string | null
+  breaks: { start: string; end: string | null }[]
+  /** 本人から運営への、時刻を直してほしいというお願い。運営が保存すると空になる */
+  fixRequest: string
+  /** 運営が入れたり直したりした日時 */
+  editedAt: string | null
+}
+
 export interface AppNotification {
   id: string
   userId: string
@@ -259,6 +282,10 @@ export interface AppState {
   jobs: JobPosting[]
   applications: JobApplication[]
   notifications: AppNotification[]
+  /** キャストは自分の全部、運営は timecardMonth の全員分 */
+  timecards: TimeCard[]
+  /** 運営が見ている月（YYYY-MM） */
+  timecardMonth: string
   /** Active cast↔admin chat thread messages (demo or selected cast) */
   chatMessages: ChatMessage[]
   /** Which castUid chat thread is open (admin picks; cast always own uid) */

@@ -29,6 +29,7 @@ import type {
   JobPosting,
   PerformanceReport,
   StaffType,
+  TimeCard,
   ProductCategory,
   ProductivityMetrics,
 } from '../types'
@@ -70,19 +71,24 @@ import {
   listenPosts,
   listenReports,
   listenSettings,
+  listenTimeCards,
   rejectReportDoc,
   removeReport,
+  removeTimeCard,
   saveAdmins,
   saveCastAdminPatch,
   saveCheer,
   saveComment,
+  saveFixRequest,
   saveJob,
   saveOwnCastChanges,
   savePost,
   savePrivateProfile,
+  savePunch,
   saveReaction,
   saveReport,
   saveSettingsDoc,
+  saveTimeCardDoc,
   seedJobsIfEmpty,
   sendChatMessage,
   updateApplicationStatus,
@@ -98,6 +104,14 @@ import {
   STAFF_TYPE_LABELS,
   sumMetricCounts,
 } from '../lib/ranks'
+import {
+  currentTimeCard,
+  jstDate,
+  MAX_BREAKS,
+  timeCardId,
+  timeCardStatus,
+  type PunchKind,
+} from '../lib/timecards'
 import { loadState, resetState, saveState } from '../lib/storage'
 
 type ProfileInput = Pick<
@@ -126,7 +140,22 @@ interface AppStoreValue {
     currency: 'coin' | 'achievement_pt',
   ) => { ok: boolean; message: string }
   claimLoginBonus: (castId: string) => { ok: boolean; message: string }
-  claimAttendanceBonus: (castId: string) => { ok: boolean; message: string }
+  /** 出勤・休憩・退勤を記録する。出勤したときは出勤ボーナスも入る */
+  punch: (
+    kind: PunchKind,
+    venue?: string,
+  ) => Promise<{ ok: boolean; message: string }>
+  /** 本人が、時刻の直しを運営に頼む */
+  requestTimeCardFix: (
+    id: string,
+    text: string,
+  ) => Promise<{ ok: boolean; message: string }>
+  /** 運営が記録を足す・直す */
+  saveTimeCard: (
+    card: Omit<TimeCard, 'editedAt'>,
+  ) => Promise<{ ok: boolean; message: string }>
+  deleteTimeCard: (id: string) => Promise<{ ok: boolean; message: string }>
+  setTimecardMonth: (month: string) => void
   cheerCast: (targetId: string) => { ok: boolean; message: string }
   updateSpeechBubble: (castId: string, text: string) => void
   runGacha: (castId: string, pulls: 1 | 3) => { ok: boolean; message: string }
@@ -247,6 +276,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         jobs: [],
         applications: [],
         notifications: [],
+        timecards: [],
         chatMessages: [],
         activeChatCastId: null,
       }
@@ -399,6 +429,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     ]
     return () => unsubs.forEach((u) => u())
   }, [live, canUse, state.authUser?.uid, state.authUser?.role])
+
+  // 勤怠。運営は見ている月だけを読む
+  const timecardMonth =
+    state.authUser?.role === 'admin' ? state.timecardMonth : null
+  useEffect(() => {
+    if (!live || !state.authUser || !canUse) return
+    return listenTimeCards(
+      timecardMonth ? { month: timecardMonth } : { castId: state.authUser.uid },
+      (timecards) => setState((s) => ({ ...s, timecards })),
+      (message) => console.error('勤怠を読み込めませんでした', message),
+    )
+  }, [live, canUse, state.authUser?.uid, timecardMonth])
 
   // Chat thread listener
   useEffect(() => {
@@ -681,6 +723,146 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })
     return result
   }, [applyNow])
+
+  const punch = useCallback(
+    async (kind: PunchKind, venue = '') => {
+      const castId = state.currentCastId
+      const now = Date.now()
+      const card = currentTimeCard(state.timecards, castId, now)
+      const status = card && timeCardStatus(card, now)
+      const allowed = {
+        in: !card,
+        breakStart: status === 'working' && card!.breaks.length < MAX_BREAKS,
+        breakEnd: status === 'break',
+        out: status === 'working',
+      }[kind]
+      if (!allowed)
+        return { ok: false, message: '記録できませんでした。画面を確認してください' }
+      const place = venue.trim().slice(0, 100)
+      if (live) {
+        try {
+          await savePunch(castId, kind, card, place)
+        } catch (err) {
+          console.error('打刻できませんでした', err)
+          return {
+            ok: false,
+            message:
+              '記録できませんでした。通信を確認して、もう一度押してください。',
+          }
+        }
+      } else {
+        const at = new Date(now).toISOString()
+        setState((s) => ({
+          ...s,
+          timecards: card
+            ? s.timecards.map((c) =>
+                c.id !== card.id
+                  ? c
+                  : kind === 'out'
+                    ? { ...c, outAt: at }
+                    : {
+                        ...c,
+                        breaks:
+                          kind === 'breakStart'
+                            ? [...c.breaks, { start: at, end: null }]
+                            : c.breaks.map((b) => (b.end ? b : { ...b, end: at })),
+                      },
+              )
+            : [
+                {
+                  id: timeCardId(castId, jstDate(now)),
+                  castId,
+                  date: jstDate(now),
+                  venue: place,
+                  inAt: at,
+                  outAt: null,
+                  breaks: [],
+                  fixRequest: '',
+                  editedAt: null,
+                },
+                ...s.timecards,
+              ],
+        }))
+      }
+      if (kind === 'in') {
+        const bonus = claimAttendanceBonus(castId)
+        return {
+          ok: true,
+          message: bonus.ok ? `出勤しました！ ${bonus.message}` : '出勤しました！',
+        }
+      }
+      return {
+        ok: true,
+        message: {
+          breakStart: '休憩に入りました',
+          breakEnd: '休憩を終わりました',
+          out: '退勤しました。おつかれさまでした！',
+        }[kind],
+      }
+    },
+    [live, state.currentCastId, state.timecards, claimAttendanceBonus],
+  )
+
+  const requestTimeCardFix = useCallback(
+    async (id: string, input: string) => {
+      const fixRequest = input.trim().slice(0, 300)
+      if (!fixRequest)
+        return { ok: false, message: '直してほしい内容を入れてください' }
+      try {
+        if (live) await saveFixRequest(id, fixRequest)
+      } catch (err) {
+        return { ok: false, message: saveErrorMessage(err) }
+      }
+      setState((s) => ({
+        ...s,
+        timecards: s.timecards.map((c) =>
+          c.id === id ? { ...c, fixRequest } : c,
+        ),
+      }))
+      return { ok: true, message: '運営に送りました' }
+    },
+    [live],
+  )
+
+  const saveTimeCard = useCallback(
+    async (card: Omit<TimeCard, 'editedAt'>) => {
+      try {
+        if (live) await saveTimeCardDoc(card)
+      } catch (err) {
+        return { ok: false, message: saveErrorMessage(err) }
+      }
+      if (!live)
+        setState((s) => ({
+          ...s,
+          timecards: [
+            { ...card, editedAt: new Date().toISOString() },
+            ...s.timecards.filter((c) => c.id !== card.id),
+          ].sort((a, b) => b.date.localeCompare(a.date)),
+        }))
+      return { ok: true, message: '勤怠を保存しました' }
+    },
+    [live],
+  )
+
+  const deleteTimeCard = useCallback(
+    async (id: string) => {
+      try {
+        if (live) await removeTimeCard(id)
+      } catch (err) {
+        return { ok: false, message: saveErrorMessage(err) }
+      }
+      setState((s) => ({
+        ...s,
+        timecards: s.timecards.filter((c) => c.id !== id),
+      }))
+      return { ok: true, message: '記録を消しました' }
+    },
+    [live],
+  )
+
+  const setTimecardMonth = useCallback((month: string) => {
+    setState((s) => ({ ...s, timecardMonth: month }))
+  }, [])
 
   const cheerCast = useCallback((targetId: string) => {
     let cheeredBy = ''
@@ -1193,6 +1375,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       casts: [],
       reports: [],
       applications: [],
+      timecards: [],
       chatMessages: [],
     }))
     window.scrollTo(0, 0)
@@ -1402,7 +1585,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     enableFullTryOnMode,
     purchasePart,
     claimLoginBonus,
-    claimAttendanceBonus,
+    punch,
+    requestTimeCardFix,
+    saveTimeCard,
+    deleteTimeCard,
+    setTimecardMonth,
     cheerCast,
     updateSpeechBubble,
     runGacha,

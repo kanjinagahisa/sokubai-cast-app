@@ -237,6 +237,69 @@ service cloud.firestore {
         || (isOwnerUid(resource.data.castId) && resource.data.status == 'pending');
     }
 
+    // ---- 勤怠（timecards/{uid}_{日付}。1人1日1つ） ----
+
+    // まだ押していない打刻か
+    function blank(key) {
+      return resource.data.get(key, null) == null;
+    }
+
+    // 打刻1つだけを、サーバーの時計の「いま」で入れる（あとから時刻を選べない）
+    function stamps(key) {
+      return changedKeys().hasOnly([key])
+        && blank(key)
+        && request.resource.data[key] == request.time;
+    }
+
+    function onBreak() {
+      return (!blank('breakStart1') && blank('breakEnd1'))
+        || (!blank('breakStart2') && blank('breakEnd2'))
+        || (!blank('breakStart3') && blank('breakEnd3'));
+    }
+
+    // 16時間は src/lib/timecards.ts の MAX_SHIFT_HOURS と同じ
+    function punches() {
+      return blank('outAt')
+        && request.time < resource.data.inAt + duration.value(16, 'h')
+        && ((onBreak()
+              && ((!blank('breakStart1') && stamps('breakEnd1'))
+                || (!blank('breakStart2') && stamps('breakEnd2'))
+                || (!blank('breakStart3') && stamps('breakEnd3'))))
+            || (!onBreak()
+              && (stamps('outAt')
+                || stamps('breakStart1')
+                || (!blank('breakStart1') && stamps('breakStart2'))
+                || (!blank('breakStart2') && stamps('breakStart3')))));
+    }
+
+    function startsWork(cardId) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['castId', 'date', 'venue', 'inAt'])
+        && d.castId == request.auth.uid
+        && d.date == todayJst()
+        && cardId == request.auth.uid + '_' + todayJst()
+        && d.inAt == request.time
+        && isText(d.venue, 100);
+    }
+
+    match /timecards/{cardId} {
+      // まだない記録は、自分の番号のものだけ確かめられる（出勤を押すときに使う）
+      allow read: if isSignedIn()
+        && (isAdmin()
+          || (resource == null
+            ? cardId.split('_')[0] == request.auth.uid
+            : resource.data.castId == request.auth.uid));
+      allow create: if isAdmin() || (isApprovedCast() && startsWork(cardId));
+      // 時刻を直せるのは運営だけ。本人にできるのは、次の打刻と、直しのお願い
+      allow update: if isAdmin()
+        || (isApprovedCast()
+            && resource.data.castId == request.auth.uid
+            && (punches()
+              || (changedKeys().hasOnly(['fixRequest'])
+                && isText(request.resource.data.fixRequest, 300))));
+      allow delete: if isAdmin();
+    }
+
     // ---- 掲示板 ----
 
     // 変わっているのが自分の1票だけか

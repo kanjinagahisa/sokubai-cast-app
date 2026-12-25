@@ -1,4 +1,11 @@
-import { Search, ShieldCheck, Settings, Briefcase, MessageCircle } from 'lucide-react'
+import {
+  Briefcase,
+  Clock,
+  MessageCircle,
+  Search,
+  Settings,
+  ShieldCheck,
+} from 'lucide-react'
 import { useAppStore } from '../../store/AppStore'
 import type { AdminTab } from '../../types'
 import { AdminDirectory } from './AdminDirectory'
@@ -6,10 +13,12 @@ import { AdminApproval } from './AdminApproval'
 import { AdminSettings } from './AdminSettings'
 import { AdminJobs } from './AdminJobs'
 import { AdminChat } from './AdminChat'
+import { AdminTimecards } from './AdminTimecards'
 
 const tabs: { id: AdminTab; label: string; icon: typeof Search }[] = [
   { id: 'directory', label: 'キャスト検索', icon: Search },
   { id: 'approval', label: '実績承認', icon: ShieldCheck },
+  { id: 'timecards', label: '勤怠', icon: Clock },
   { id: 'jobs', label: '案件', icon: Briefcase },
   { id: 'chat', label: 'チャット', icon: MessageCircle },
   { id: 'settings', label: 'マスタ設定', icon: Settings },
@@ -19,6 +28,7 @@ export function AdminShell() {
   const { state, setAdminTab } = useAppStore()
   const badges: Partial<Record<AdminTab, number>> = {
     approval: state.reports.filter((r) => r.status === 'pending').length,
+    timecards: state.timecards.filter((c) => c.fixRequest).length,
     directory: state.casts.filter(
       (c) => c.utageStatus === 'onboarding' || c.utageStatus === 'registered',
     ).length,
@@ -94,6 +104,7 @@ export function AdminShell() {
 
         {state.adminTab === 'directory' && <AdminDirectory />}
         {state.adminTab === 'approval' && <AdminApproval />}
+        {state.adminTab === 'timecards' && <AdminTimecards />}
         {state.adminTab === 'jobs' && <AdminJobs />}
         {state.adminTab === 'chat' && <AdminChat />}
         {state.adminTab === 'settings' && <AdminSettings />}

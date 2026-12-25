@@ -17,7 +17,9 @@ import {
   getDocs,
   increment,
   query,
+  serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
 } from 'firebase/firestore'
@@ -519,6 +521,94 @@ await no(
 )
 await no('キャストが自分の所属を変える', upd(M, 'casts/me', { staffType: 'direct' }))
 await ok('運営が所属を決める', upd(R, 'casts/me', { staffType: 'alliance' }))
+
+// 勤怠
+const cardId = (uid, date = today) => `timecards/${uid}_${date}`
+const clockIn = (db, uid, extra = {}, date = today) =>
+  () =>
+    setDoc(doc(db, cardId(uid, date)), {
+      castId: uid,
+      date,
+      venue: '会場',
+      inAt: serverTimestamp(),
+      ...extra,
+    })
+const stamp = (key) => ({ [key]: serverTimestamp() })
+const hoursAgo = (h) => Timestamp.fromMillis(Date.now() - h * 3600_000)
+// 1件ごとに中身が消えるので、途中の状態の記録を置いてから、操作を試す
+const withCard = (data, act) => async () => {
+  await env.withSecurityRulesDisabled((c) =>
+    setDoc(doc(c.firestore(), cardId('me')), {
+      castId: 'me',
+      date: today,
+      venue: '',
+      inAt: hoursAgo(5),
+      ...data,
+    }),
+  )
+  return act()
+}
+const mine = (data) => upd(M, cardId('me'), data)
+const break1 = { breakStart1: hoursAgo(4) }
+const rested1 = { ...break1, breakEnd1: hoursAgo(3) }
+const rested2 = { ...rested1, breakStart2: hoursAgo(2), breakEnd2: hoursAgo(2) }
+const left = { outAt: hoursAgo(1) }
+
+await no('停止中の人が出勤を打刻する', clockIn(S, 'stop'))
+await no('他人の出勤を打刻する', clockIn(O, 'me'))
+await no('昨日の日付で打刻する', clockIn(M, 'me', {}, '2020-01-01'))
+await no('出勤の時刻を自分で決める', clockIn(M, 'me', { inAt: hoursAgo(3) }))
+await no('退勤まで一度に入れる', clockIn(M, 'me', stamp('outAt')))
+await ok('まだない自分の記録を確かめる', get(M, cardId('me')))
+await no('まだない他人の記録を確かめる', get(O, cardId('me')))
+await ok('出勤を打刻する', clockIn(M, 'me'))
+await no('出勤を2回打刻する', withCard({}, clockIn(M, 'me')))
+await no('休憩に入る前に終わる', withCard({}, mine(stamp('breakEnd1'))))
+await no('休憩を2回目から始める', withCard({}, mine(stamp('breakStart2'))))
+await ok('休憩に入る', withCard({}, mine(stamp('breakStart1'))))
+await no('休憩中に退勤する', withCard(break1, mine(stamp('outAt'))))
+await no('休憩中にまた休憩する', withCard(break1, mine(stamp('breakStart2'))))
+await ok('休憩を終わる', withCard(break1, mine(stamp('breakEnd1'))))
+await no('休憩の終わりを押し直す', withCard(rested1, mine(stamp('breakEnd1'))))
+await ok('2回目の休憩', withCard(rested1, mine(stamp('breakStart2'))))
+await ok('3回目の休憩', withCard(rested2, mine(stamp('breakStart3'))))
+await ok(
+  '3回目の休憩を終わる',
+  withCard({ ...rested2, breakStart3: hoursAgo(1) }, mine(stamp('breakEnd3'))),
+)
+await no('退勤の時刻を自分で決める', withCard({}, mine({ outAt: hoursAgo(-2) })))
+await no('出勤の時刻を書き換える', withCard({}, mine({ inAt: hoursAgo(8) })))
+await no('他人が退勤を押す', withCard({}, upd(O, cardId('me'), stamp('outAt'))))
+await ok('休憩なしで退勤する', withCard({}, mine(stamp('outAt'))))
+await ok('休憩のあとに退勤する', withCard(rested1, mine(stamp('outAt'))))
+await no('退勤を押し直す', withCard(left, mine(stamp('outAt'))))
+await no('退勤のあとに休憩する', withCard(left, mine(stamp('breakStart1'))))
+await ok('日付をまたいで退勤する', withCard({ inAt: hoursAgo(15) }, mine(stamp('outAt'))))
+await no('16時間を過ぎて退勤する', withCard({ inAt: hoursAgo(17) }, mine(stamp('outAt'))))
+await ok('修正を頼む', withCard(left, mine({ fixRequest: '18時でした' })))
+await no('長すぎる修正の依頼', withCard(left, mine({ fixRequest: 'x'.repeat(301) })))
+await no(
+  '他人の記録に修正を頼む',
+  withCard(left, upd(O, cardId('me'), { fixRequest: 'x' })),
+)
+await no('他人の勤怠を見る', withCard({}, get(O, cardId('me'))))
+await no('全員の勤怠を見る', withCard({}, () => getDocs(collection(M, 'timecards'))))
+await ok(
+  '自分の勤怠を見る',
+  withCard({}, () =>
+    getDocs(query(collection(M, 'timecards'), where('castId', '==', 'me'))),
+  ),
+)
+await no('自分の勤怠を消す', withCard({}, del(M, cardId('me'))))
+await ok(
+  '運営が月の勤怠を見る',
+  withCard({}, () =>
+    getDocs(query(collection(R, 'timecards'), where('date', '>=', '2020-01-01'))),
+  ),
+)
+await ok('運営が時刻を直す', withCard({}, upd(R, cardId('me'), left)))
+await no('停止中の運営が時刻を直す', withCard({}, upd(P, cardId('me'), left)))
+await ok('運営が記録を消す', withCard({}, del(R, cardId('me'))))
 
 // 写真
 const jpg = new Uint8Array([1, 2, 3])

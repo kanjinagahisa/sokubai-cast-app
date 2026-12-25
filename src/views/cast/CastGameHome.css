@@ -372,7 +372,7 @@
   }
 }
 
-/* お知らせ・出勤のまど */
+/* お知らせのまど */
 .gh-sheet {
   position: absolute;
   inset: 0;
@@ -404,7 +404,6 @@
   padding: 8px 0;
   border-top: 1px solid #e2cf9f;
 }
-.gh .gh-sheet-primary,
 .gh .gh-sheet-close {
   width: 100%;
   min-height: 46px;
@@ -413,15 +412,7 @@
   font-weight: 800;
   font-size: 15px;
 }
-.gh .gh-sheet-primary {
-  background: #9a2119;
-  border: 2px solid #c99a45;
-  color: #fff;
-}
 .gh .gh-sheet-close {
   background: #17244d;
   color: #fff;
-}
-.gh .gh-sheet-primary + .gh-sheet-close {
-  margin-top: 8px;
 }

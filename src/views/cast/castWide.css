@@ -188,6 +188,20 @@
     width: min(100%, 420px);
   }
 
+  /* 今日の出勤：左に打刻、右に月の記録 */
+  .wa-attend {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 14px 20px;
+    align-items: start;
+  }
+  .wa-attend > * {
+    margin-block: 0 !important;
+  }
+  .wa-attend > .wa-title {
+    grid-column: 1 / -1;
+  }
+
   /* コミュ：切り替えを左に縦に並べ、投稿や案件は2列 */
   .wa-hub {
     display: grid;

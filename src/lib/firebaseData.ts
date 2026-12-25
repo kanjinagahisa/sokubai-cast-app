@@ -13,7 +13,9 @@ import {
   orderBy,
   query,
   runTransaction,
+  serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   where,
   writeBatch,
@@ -31,10 +33,17 @@ import type {
   JobApplication,
   JobPosting,
   PerformanceReport,
+  TimeCard,
 } from '../types'
 import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
 import { SAMPLE_JOBS } from '../data/sampleJobs'
 import { requireDb } from './firebase'
+import {
+  jstDate,
+  MAX_BREAKS,
+  timeCardId,
+  type PunchKind,
+} from './timecards'
 
 /** はじめの得意度（実績が出るまで0）。firestore.rules にも同じ数字がある（変えるときは両方直す） */
 const STARTING_SCORES: CategoryScores = {
@@ -627,4 +636,115 @@ export async function sendChatMessage(
   )
   const ref = await addDoc(collection(db, 'chats', castUid, 'messages'), message)
   return ref.id
+}
+
+// ---- 勤怠 ----
+
+const BREAK_NUMBERS = Array.from({ length: MAX_BREAKS }, (_, i) => i + 1)
+
+/** 休憩は breakStart1・breakEnd1 のように1つずつの項目で持つ。
+ *  配列の中にはサーバーの時計の時刻を入れられないため */
+function toTimeCard(id: string, d: Record<string, unknown>): TimeCard {
+  const at = (key: string) =>
+    d[key] instanceof Timestamp ? d[key].toDate().toISOString() : null
+  return {
+    id,
+    castId: d.castId as string,
+    date: d.date as string,
+    venue: (d.venue as string) ?? '',
+    inAt: at('inAt') ?? '',
+    outAt: at('outAt'),
+    breaks: BREAK_NUMBERS.flatMap((n) => {
+      const start = at(`breakStart${n}`)
+      return start ? [{ start, end: at(`breakEnd${n}`) }] : []
+    }),
+    fixRequest: (d.fixRequest as string) ?? '',
+    editedAt: at('editedAt'),
+  }
+}
+
+/** target: キャストは自分のuid、運営は見たい月（YYYY-MM） */
+export function listenTimeCards(
+  target: { castId: string } | { month: string },
+  onData: (cards: TimeCard[]) => void,
+  onError?: (message: string) => void,
+): Unsubscribe {
+  const cards = collection(requireDb(), 'timecards')
+  const q =
+    'castId' in target
+      ? query(cards, where('castId', '==', target.castId))
+      : query(
+          cards,
+          where('date', '>=', `${target.month}-01`),
+          where('date', '<=', `${target.month}-31`),
+        )
+  return onSnapshot(
+    q,
+    (snap) =>
+      onData(
+        snap.docs
+          .map((d) => toTimeCard(d.id, d.data()))
+          .sort((a, b) => b.date.localeCompare(a.date)),
+      ),
+    (err) => onError?.(err.message),
+  )
+}
+
+/** 打刻する。時刻は端末ではなくサーバーの時計で入る。
+ *  トランザクションは通信がないと失敗するので、電波が戻ったころの時刻で記録されることがない */
+export async function savePunch(
+  castId: string,
+  kind: PunchKind,
+  card: TimeCard | undefined,
+  venue: string,
+): Promise<void> {
+  const db = requireDb()
+  const date = jstDate(Date.now())
+  const ref = doc(db, 'timecards', card?.id ?? timeCardId(castId, date))
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref)
+    if (kind === 'in') {
+      if (snap.exists()) throw new Error('今日はもう出勤しています')
+      tx.set(ref, { castId, date, venue, inAt: serverTimestamp() })
+      return
+    }
+    if (!snap.exists()) throw new Error('出勤の記録がありません')
+    const { breaks } = toTimeCard(ref.id, snap.data())
+    const key =
+      kind === 'out'
+        ? 'outAt'
+        : kind === 'breakStart'
+          ? `breakStart${breaks.length + 1}`
+          : `breakEnd${breaks.length}`
+    if (snap.data()[key]) throw new Error('もう記録されています')
+    tx.update(ref, { [key]: serverTimestamp() })
+  })
+}
+
+export async function saveFixRequest(id: string, text: string): Promise<void> {
+  await updateDoc(doc(requireDb(), 'timecards', id), { fixRequest: text })
+}
+
+/** 運営が時刻を直す、または押し忘れた日の記録を足す */
+export async function saveTimeCardDoc(
+  card: Omit<TimeCard, 'editedAt'>,
+): Promise<void> {
+  const at = (iso: string) => Timestamp.fromDate(new Date(iso))
+  const data: Record<string, unknown> = {
+    castId: card.castId,
+    date: card.date,
+    venue: card.venue,
+    inAt: at(card.inAt),
+    editedAt: serverTimestamp(),
+  }
+  card.breaks.forEach((b, i) => {
+    data[`breakStart${i + 1}`] = at(b.start)
+    if (b.end) data[`breakEnd${i + 1}`] = at(b.end)
+  })
+  if (card.outAt) data.outAt = at(card.outAt)
+  await setDoc(doc(requireDb(), 'timecards', card.id), data)
+}
+
+export async function removeTimeCard(id: string): Promise<void> {
+  await deleteDoc(doc(requireDb(), 'timecards', id))
 }

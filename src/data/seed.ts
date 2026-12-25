@@ -24,6 +24,7 @@ import {
   dailyPointsToWageRank,
   sumMetricCounts,
 } from '../lib/ranks'
+import { jstDate } from '../lib/timecards'
 
 function withMetrics(
   partial: Omit<
@@ -581,6 +582,8 @@ export function createSeedState(): AppState {
     jobs: structuredClone(SAMPLE_JOBS),
     applications: structuredClone(SAMPLE_APPLICATIONS),
     notifications: structuredClone(SAMPLE_NOTIFICATIONS),
+    timecards: [],
+    timecardMonth: jstDate(Date.now()).slice(0, 7),
     chatMessages: structuredClone(SAMPLE_CHAT),
     activeChatCastId: 'cast-haru',
     settings: structuredClone(DEFAULT_SETTINGS),

@@ -3,7 +3,6 @@ import { CalendarCheck, Gift, Shirt } from 'lucide-react'
 import { CategoryRadarChart } from '../../components/CategoryRadarChart'
 import { MobageAvatar } from '../../components/MobageAvatar'
 import { RankBadge } from '../../components/RankBadge'
-import { useToast } from '../../components/WaParts'
 import {
   ATTENDANCE_COINS,
   ATTENDANCE_MILESTONES,
@@ -28,7 +27,6 @@ export function CastHome() {
     state,
     currentCast,
     claimLoginBonus,
-    claimAttendanceBonus,
     updateSpeechBubble,
     setCastTab,
   } = useAppStore()
@@ -36,7 +34,6 @@ export function CastHome() {
   const [stampFlash, setStampFlash] = useState(false)
   const [editing, setEditing] = useState(false)
   const [bubbleDraft, setBubbleDraft] = useState(currentCast.speechBubble)
-  const [toastView, toast] = useToast()
 
   const rank = pointsToRank(currentCast.points, state.settings.rankThresholds)
   const progress = getNextOverallRankProgress(
@@ -45,7 +42,7 @@ export function CastHome() {
   )
   const today = todayKey()
   const loginClaimable = currentCast.lastLoginClaimDate !== today
-  const attendanceClaimable = currentCast.lastAttendanceDate !== today
+  const attended = currentCast.lastAttendanceDate === today
   const loginRewards = useMemo(() => getLoginRewards(), [])
   const topCategory = [...CATEGORIES].sort(
     (a, b) => currentCast.categoryScores[b] - currentCast.categoryScores[a],
@@ -60,11 +57,6 @@ export function CastHome() {
     claimLoginBonus(currentCast.id)
     setStampFlash(true)
     window.setTimeout(() => setStampFlash(false), 900)
-  }
-
-  function onClaimAttendance() {
-    claimAttendanceBonus(currentCast.id)
-    toast(`出勤しました！ +${ATTENDANCE_COINS}コイン +${ATTENDANCE_PTS}実績Pt`)
   }
 
   return (
@@ -161,8 +153,7 @@ export function CastHome() {
         <button
           type="button"
           className="wa-row"
-          onClick={onClaimAttendance}
-          disabled={!attendanceClaimable}
+          onClick={() => setCastTab('attendance')}
         >
           <span className="wa-crest">
             <CalendarCheck className="h-4 w-4" />
@@ -174,9 +165,9 @@ export function CastHome() {
             </small>
           </span>
           <span
-            className={`wa-badge ${attendanceClaimable ? '' : 'wa-badge-done'}`}
+            className={`wa-badge ${attended ? 'wa-badge-done' : ''}`}
           >
-            {attendanceClaimable ? '出勤する' : '出勤済み'}
+            {attended ? '勤怠を見る' : '出勤する'}
           </span>
         </button>
         <div className="px-3.5 py-3">
@@ -282,7 +273,6 @@ export function CastHome() {
         </dl>
       </section>
 
-      {toastView}
 
       {loginOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">

@@ -2,6 +2,7 @@ import type { AppState, CastProfile, PerformanceReport, ProductivityMetrics } fr
 import type { EquippedLoadout } from '../types/avatar'
 import { createSeedState } from '../data/seed'
 import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
+import { jstDate } from './timecards'
 import { DEFAULT_SETTINGS, EMPTY_METRICS, sumMetricCounts } from './ranks'
 
 const STORAGE_KEY = 'sokubai-cast-demo-v5'
@@ -102,6 +103,7 @@ export function loadState(): AppState {
       parsed.castTab === 'dressup' ||
       parsed.castTab === 'shop' ||
       parsed.castTab === 'home' ||
+      parsed.castTab === 'attendance' ||
       parsed.castTab === 'mypage' ||
       parsed.castTab === 'ranking' ||
       parsed.castTab === 'reports' ||
@@ -153,6 +155,7 @@ export function loadState(): AppState {
         : seed.chatMessages,
       activeChatCastId: parsed.activeChatCastId ?? seed.activeChatCastId,
       demoAdminEmail: parsed.demoAdminEmail ?? seed.demoAdminEmail,
+      timecardMonth: jstDate(Date.now()).slice(0, 7),
       lastGacha: null,
       settingsModalOpen: Boolean(parsed.settingsModalOpen),
       authUser: null,
