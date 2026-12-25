@@ -249,6 +249,24 @@ export interface ChatMessage {
   createdAt: string
 }
 
+/** GPSの位置。acc は誤差の目安（m） */
+export interface GeoPoint {
+  lat: number
+  lng: number
+  acc: number
+}
+
+/** 運営が登録する現場。出勤した場所と比べる */
+export interface Venue {
+  id: string
+  name: string
+  address: string
+  lat: number
+  lng: number
+  /** この距離（m）までは現場にいるとみなす */
+  radius: number
+}
+
 /** 勤怠の記録。1人1日1つ。時刻はISO形式で、本番ではサーバーの時計が入る */
 export interface TimeCard {
   id: string
@@ -259,6 +277,18 @@ export interface TimeCard {
   inAt: string
   outAt: string | null
   breaks: { start: string; end: string | null }[]
+  /** 到着の写真（Storage の arrival/）。運営が足した記録は null */
+  photoPath: string | null
+  /** 出勤を押したときの場所。取れなかったときは null */
+  loc: GeoPoint | null
+  /** 場所がおかしいと出た記録を、運営が確かめて問題なしにした */
+  locChecked: boolean
+  /** 交通費（円）。まだ入れていなければ null */
+  fareYen: number | null
+  /** 交通費の区間など */
+  fareNote: string
+  /** 運営が確認した交通費。本人はもう変えられない */
+  fareChecked: boolean
   /** 本人から運営への、時刻を直してほしいというお願い。運営が保存すると空になる */
   fixRequest: string
   /** 運営が入れたり直したりした日時 */
@@ -284,6 +314,7 @@ export interface AppState {
   notifications: AppNotification[]
   /** キャストは自分の全部、運営は timecardMonth の全員分 */
   timecards: TimeCard[]
+  venues: Venue[]
   /** 運営が見ている月（YYYY-MM） */
   timecardMonth: string
   /** Active cast↔admin chat thread messages (demo or selected cast) */

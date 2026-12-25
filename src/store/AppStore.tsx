@@ -29,7 +29,9 @@ import type {
   JobPosting,
   PerformanceReport,
   StaffType,
+  GeoPoint,
   TimeCard,
+  Venue,
   ProductCategory,
   ProductivityMetrics,
 } from '../types'
@@ -72,14 +74,15 @@ import {
   listenReports,
   listenSettings,
   listenTimeCards,
+  listenVenues,
   rejectReportDoc,
   removeReport,
   removeTimeCard,
+  removeVenue,
   saveAdmins,
   saveCastAdminPatch,
   saveCheer,
   saveComment,
-  saveFixRequest,
   saveJob,
   saveOwnCastChanges,
   savePost,
@@ -89,10 +92,13 @@ import {
   saveReport,
   saveSettingsDoc,
   saveTimeCardDoc,
+  saveTimeCardPatch,
+  saveVenueDoc,
   seedJobsIfEmpty,
   sendChatMessage,
   updateApplicationStatus,
   type CastAdminPatch,
+  type TimeCardPatch,
 } from '../lib/firebaseData'
 import {
   calculateDailyProductivityPoints,
@@ -119,6 +125,13 @@ type ProfileInput = Pick<
   'avatarName' | 'realName' | 'phone' | 'areas' | 'availability'
 >
 
+/** 出勤を押したときに一緒に残すもの */
+interface Arrival {
+  venue: string
+  photo: ReportPhoto
+  loc: GeoPoint | null
+}
+
 interface AppStoreValue {
   state: AppState
   currentCast: AppState['casts'][number]
@@ -143,12 +156,13 @@ interface AppStoreValue {
   /** 出勤・休憩・退勤を記録する。出勤したときは出勤ボーナスも入る */
   punch: (
     kind: PunchKind,
-    venue?: string,
+    arrival?: Arrival,
   ) => Promise<{ ok: boolean; message: string }>
-  /** 本人が、時刻の直しを運営に頼む */
-  requestTimeCardFix: (
+  /** 修正のお願い・交通費（本人）、場所と交通費の確認（運営） */
+  patchTimeCard: (
     id: string,
-    text: string,
+    patch: TimeCardPatch,
+    message: string,
   ) => Promise<{ ok: boolean; message: string }>
   /** 運営が記録を足す・直す */
   saveTimeCard: (
@@ -156,6 +170,8 @@ interface AppStoreValue {
   ) => Promise<{ ok: boolean; message: string }>
   deleteTimeCard: (id: string) => Promise<{ ok: boolean; message: string }>
   setTimecardMonth: (month: string) => void
+  saveVenue: (venue: Venue) => Promise<{ ok: boolean; message: string }>
+  deleteVenue: (id: string) => Promise<{ ok: boolean; message: string }>
   cheerCast: (targetId: string) => { ok: boolean; message: string }
   updateSpeechBubble: (castId: string, text: string) => void
   runGacha: (castId: string, pulls: 1 | 3) => { ok: boolean; message: string }
@@ -277,6 +293,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         applications: [],
         notifications: [],
         timecards: [],
+        venues: [],
         chatMessages: [],
         activeChatCastId: null,
       }
@@ -402,6 +419,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           })),
         isAdmin ? undefined : uid,
       ),
+      listenVenues((venues) => setState((s) => ({ ...s, venues }))),
       listenPosts((posts) => setState((s) => ({ ...s, posts }))),
       listenSettings((settings) =>
         setState((s) => ({
@@ -725,30 +743,48 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [applyNow])
 
   const punch = useCallback(
-    async (kind: PunchKind, venue = '') => {
+    async (kind: PunchKind, arrival?: Arrival) => {
       const castId = state.currentCastId
       const now = Date.now()
       const card = currentTimeCard(state.timecards, castId, now)
       const status = card && timeCardStatus(card, now)
       const allowed = {
-        in: !card,
+        in: !card && Boolean(arrival),
         breakStart: status === 'working' && card!.breaks.length < MAX_BREAKS,
         breakEnd: status === 'break',
         out: status === 'working',
       }[kind]
       if (!allowed)
         return { ok: false, message: '記録できませんでした。画面を確認してください' }
-      const place = venue.trim().slice(0, 100)
+      const venue = arrival?.venue.trim().slice(0, 100) ?? ''
+      const loc = arrival?.loc ?? null
+      let photoPath = ''
+      const failed = {
+        ok: false,
+        message: '記録できませんでした。通信を確認して、もう一度押してください。',
+      }
+      if (arrival) {
+        try {
+          // やり直しても同じ名前にならないよう、送るたびに番号を付け直す（上書きは禁止）
+          const photo = { ...arrival.photo, id: crypto.randomUUID() }
+          const id = timeCardId(castId, jstDate(now))
+          ;[photoPath] = await saveReportPhotos(castId, id, [photo], 'arrival')
+        } catch (err) {
+          console.error('写真を送れませんでした', err)
+          return failed
+        }
+      }
       if (live) {
         try {
-          await savePunch(castId, kind, card, place)
+          await savePunch(
+            castId,
+            kind,
+            card,
+            arrival && { venue, photoPath, loc },
+          )
         } catch (err) {
           console.error('打刻できませんでした', err)
-          return {
-            ok: false,
-            message:
-              '記録できませんでした。通信を確認して、もう一度押してください。',
-          }
+          return failed
         }
       } else {
         const at = new Date(now).toISOString()
@@ -773,10 +809,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
                   id: timeCardId(castId, jstDate(now)),
                   castId,
                   date: jstDate(now),
-                  venue: place,
+                  venue,
                   inAt: at,
                   outAt: null,
                   breaks: [],
+                  photoPath,
+                  loc,
+                  locChecked: false,
+                  fareYen: null,
+                  fareNote: '',
+                  fareChecked: false,
                   fixRequest: '',
                   editedAt: null,
                 },
@@ -803,23 +845,20 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [live, state.currentCastId, state.timecards, claimAttendanceBonus],
   )
 
-  const requestTimeCardFix = useCallback(
-    async (id: string, input: string) => {
-      const fixRequest = input.trim().slice(0, 300)
-      if (!fixRequest)
-        return { ok: false, message: '直してほしい内容を入れてください' }
+  const patchTimeCard = useCallback(
+    async (id: string, patch: TimeCardPatch, message: string) => {
       try {
-        if (live) await saveFixRequest(id, fixRequest)
+        if (live) await saveTimeCardPatch(id, patch)
       } catch (err) {
         return { ok: false, message: saveErrorMessage(err) }
       }
       setState((s) => ({
         ...s,
         timecards: s.timecards.map((c) =>
-          c.id === id ? { ...c, fixRequest } : c,
+          c.id === id ? { ...c, ...patch } : c,
         ),
       }))
-      return { ok: true, message: '運営に送りました' }
+      return { ok: true, message }
     },
     [live],
   )
@@ -851,11 +890,45 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         return { ok: false, message: saveErrorMessage(err) }
       }
+      const photo = state.timecards.find((c) => c.id === id)?.photoPath
+      if (photo) void removeReportPhotos([photo]).catch(() => undefined)
       setState((s) => ({
         ...s,
         timecards: s.timecards.filter((c) => c.id !== id),
       }))
       return { ok: true, message: '記録を消しました' }
+    },
+    [live, state.timecards],
+  )
+
+  const saveVenue = useCallback(
+    async (venue: Venue) => {
+      try {
+        if (live) await saveVenueDoc(venue)
+      } catch (err) {
+        return { ok: false, message: saveErrorMessage(err) }
+      }
+      if (!live)
+        setState((s) => ({
+          ...s,
+          venues: [...s.venues.filter((v) => v.id !== venue.id), venue].sort(
+            (a, b) => a.name.localeCompare(b.name, 'ja'),
+          ),
+        }))
+      return { ok: true, message: `「${venue.name}」を保存しました` }
+    },
+    [live],
+  )
+
+  const deleteVenue = useCallback(
+    async (id: string) => {
+      try {
+        if (live) await removeVenue(id)
+      } catch (err) {
+        return { ok: false, message: saveErrorMessage(err) }
+      }
+      setState((s) => ({ ...s, venues: s.venues.filter((v) => v.id !== id) }))
+      return { ok: true, message: '現場を消しました' }
     },
     [live],
   )
@@ -1586,10 +1659,12 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     purchasePart,
     claimLoginBonus,
     punch,
-    requestTimeCardFix,
+    patchTimeCard,
     saveTimeCard,
     deleteTimeCard,
     setTimecardMonth,
+    saveVenue,
+    deleteVenue,
     cheerCast,
     updateSpeechBubble,
     runGacha,

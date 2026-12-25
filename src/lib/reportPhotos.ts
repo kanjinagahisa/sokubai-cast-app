@@ -3,7 +3,7 @@
 import * as storage from 'firebase/storage'
 import { app, isFirebaseConfigured } from './firebase'
 
-/** 実績レポートに付けるイベント画像。
+/** 実績レポートに付けるイベント画像と、出勤のときの到着写真。
  *  本番は Firebase Storage、デモはこの端末のブラウザ内（IndexedDB）に保存する */
 export interface ReportPhoto {
   id: string
@@ -81,9 +81,11 @@ export async function saveReportPhotos(
   castId: string,
   reportId: string,
   photos: ReportPhoto[],
+  /** arrival: 到着の写真。あとから本人が消せない（storage.rules） */
+  folder: 'evidence' | 'arrival' = 'evidence',
 ): Promise<string[]> {
   const files = photos.map((photo) => ({
-    path: `evidence/${castId}/${reportId}/${photo.id}.jpg`,
+    path: `${folder}/${castId}/${reportId}/${photo.id}.jpg`,
     photo,
   }))
   if (isFirebaseConfigured) {

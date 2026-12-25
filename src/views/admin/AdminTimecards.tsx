@@ -1,5 +1,13 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { NumberField } from '../../components/NumberField'
+import { ReportPhotoList } from '../../components/ReportPhotos'
+import {
+  checkPlace,
+  mapUrl,
+  needsPlaceCheck,
+  placeLabel,
+} from '../../lib/places'
 import { STAFF_TYPE_LABELS } from '../../lib/ranks'
 import {
   breakMinutes,
@@ -10,7 +18,9 @@ import {
   MAX_BREAKS,
   minutesLabel,
   monthLabel,
+  needsFareCheck,
   shiftMonth,
+  sumFare,
   sumWorkMinutes,
   TIMECARD_STATUS_LABELS,
   timeCardId,
@@ -22,6 +32,7 @@ import {
 import { useNow } from '../../lib/useNow'
 import { useAppStore } from '../../store/AppStore'
 import type { TimeCard } from '../../types'
+import { AdminVenues } from './AdminVenues'
 
 const STATUS_CLASS: Record<TimeCardStatus, string> = {
   working: 'bg-emerald-100 text-emerald-800',
@@ -41,12 +52,14 @@ function toInput(card: TimeCard): TimeCardInput {
       start: jstTime(b.start),
       end: b.end ? jstTime(b.end) : '',
     })),
+    fareYen: card.fareYen ?? 0,
+    fareNote: card.fareNote,
   }
 }
 
 /** 勤怠：全員の出勤・退勤を月ごとに見て、押し忘れを直す */
 export function AdminTimecards() {
-  const { state, setTimecardMonth } = useAppStore()
+  const { state, setTimecardMonth, patchTimeCard } = useAppStore()
   const now = useNow()
   const today = jstDate(now)
   const month = state.timecardMonth
@@ -64,8 +77,12 @@ export function AdminTimecards() {
     ['working', 'break'].includes(timeCardStatus(c, now)),
   )
   const needsFix = cards.filter(
-    (c) => c.fixRequest || timeCardStatus(c, now) === 'missing',
+    (c) =>
+      c.fixRequest ||
+      timeCardStatus(c, now) === 'missing' ||
+      needsPlaceCheck(c, state.venues),
   )
+  const fares = cards.filter(needsFareCheck)
   const people = [...new Set(cards.map((c) => c.castId))]
     .map((id) => ({
       id,
@@ -73,6 +90,15 @@ export function AdminTimecards() {
       cards: cards.filter((c) => c.castId === id),
     }))
     .sort((a, b) => name(a.id).localeCompare(name(b.id), 'ja'))
+
+  async function check(
+    card: TimeCard,
+    patch: { locChecked: true } | { fareChecked: true },
+  ) {
+    setMessage(
+      (await patchTimeCard(card.id, patch, '確認済みにしました')).message,
+    )
+  }
 
   const edit = (card: TimeCard) => setEditing({ card, input: toInput(card) })
 
@@ -99,6 +125,8 @@ export function AdminTimecards() {
                 in: '',
                 out: '',
                 breaks: [],
+                fareYen: 0,
+                fareNote: '',
               },
             })
           }
@@ -169,16 +197,59 @@ export function AdminTimecards() {
           <h2 className="font-bold">確認が必要な記録（{needsFix.length}件）</h2>
           <ul className="mt-2 divide-y divide-slate-100">
             {needsFix.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm">
-                <div className="min-w-0 flex-1">
+              <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-sm">
+                <div className="min-w-[60%] flex-1">
                   <b>
                     {dateLabel(c.date)} {name(c.castId)}
                   </b>
                   <p className="break-words text-xs text-slate-600">
-                    {c.fixRequest || '退勤が押されていません'}
+                    {[
+                      c.fixRequest,
+                      timeCardStatus(c, now) === 'missing' &&
+                        '退勤が押されていません',
+                    ]
+                      .filter(Boolean)
+                      .join('・')}
+                  </p>
+                  {needsPlaceCheck(c, state.venues) && <Arrival card={c} />}
+                </div>
+                {needsPlaceCheck(c, state.venues) && (
+                  <SmallButton
+                    onClick={() => void check(c, { locChecked: true })}
+                  >
+                    場所は問題なし
+                  </SmallButton>
+                )}
+                <SmallButton onClick={() => edit(c)}>直す</SmallButton>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {fares.length > 0 && (
+        <section className="rounded-[24px] bg-white p-4 shadow-card">
+          <h2 className="font-bold">確認待ちの交通費（{fares.length}件）</h2>
+          <ul className="mt-2 divide-y divide-slate-100">
+            {fares.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5 text-sm">
+                <div className="min-w-[60%] flex-1">
+                  <b>
+                    {dateLabel(c.date)} {name(c.castId)}
+                  </b>
+                  <p className="break-words text-xs text-slate-600">
+                    {[c.fareNote || '区間の記入なし', c.venue]
+                      .filter(Boolean)
+                      .join('・')}
                   </p>
                 </div>
-                <EditButton onClick={() => edit(c)} />
+                <b className="shrink-0">¥{c.fareYen!.toLocaleString()}</b>
+                <SmallButton
+                  onClick={() => void check(c, { fareChecked: true })}
+                >
+                  確認した
+                </SmallButton>
+                <SmallButton onClick={() => edit(c)}>直す</SmallButton>
               </li>
             ))}
           </ul>
@@ -212,10 +283,19 @@ export function AdminTimecards() {
                       .join('・')}
                   </span>
                 </span>
-                <span className="shrink-0 text-slate-600">{p.cards.length}日</span>
-                <b className="w-24 shrink-0 text-right">
-                  {minutesLabel(sumWorkMinutes(p.cards))}
-                </b>
+                <span className="shrink-0 text-slate-600">
+                  {p.cards.length}日
+                </span>
+                <span className="w-24 shrink-0 text-right">
+                  <b className="block">
+                    {minutesLabel(sumWorkMinutes(p.cards))}
+                  </b>
+                  {sumFare(p.cards) > 0 && (
+                    <span className="text-xs text-slate-600">
+                      交通費 ¥{sumFare(p.cards).toLocaleString()}
+                    </span>
+                  )}
+                </span>
                 <ChevronDown
                   className={`h-4 w-4 shrink-0 transition ${openId === p.id ? 'rotate-180' : ''}`}
                 />
@@ -226,7 +306,10 @@ export function AdminTimecards() {
                     const work = workMinutes(c)
                     const rest = breakMinutes(c)
                     return (
-                      <li key={c.id} className="flex items-center gap-3 py-2.5 text-sm">
+                      <li
+                        key={c.id}
+                        className="flex items-center gap-3 py-2.5 text-sm"
+                      >
                         <div className="min-w-0 flex-1">
                           <p className="font-bold">
                             {dateLabel(c.date)}
@@ -238,18 +321,22 @@ export function AdminTimecards() {
                             {[
                               rest ? `休憩 ${minutesLabel(rest)}` : '休憩なし',
                               c.venue,
+                              c.fareYen
+                                ? `交通費 ¥${c.fareYen.toLocaleString()}${c.fareChecked ? '' : '（確認待ち）'}`
+                                : '',
                               c.editedAt ? '運営が修正' : '',
                             ]
                               .filter(Boolean)
                               .join('・')}
                           </p>
+                          {c.photoPath && <Arrival card={c} />}
                         </div>
                         {work === null ? (
                           <StatusPill status={timeCardStatus(c, now)} />
                         ) : (
                           <span className="shrink-0">{minutesLabel(work)}</span>
                         )}
-                        <EditButton onClick={() => edit(c)} />
+                        <SmallButton onClick={() => edit(c)}>直す</SmallButton>
                       </li>
                     )
                   })}
@@ -259,6 +346,8 @@ export function AdminTimecards() {
           ))}
         </ul>
       </section>
+
+      <AdminVenues onDone={setMessage} />
 
       {editing && (
         <TimeCardForm
@@ -286,14 +375,57 @@ function StatusPill({ status }: { status: TimeCardStatus }) {
   )
 }
 
-function EditButton({ onClick }: { onClick: () => void }) {
+/** 到着の写真と、出勤を押した場所 */
+function Arrival({ card }: { card: TimeCard }) {
+  const { state } = useAppStore()
+  const place = checkPlace(card.loc, card.venue, state.venues)
+  return (
+    <div className="mt-1.5 flex items-center gap-3">
+      {card.photoPath && (
+        <ReportPhotoList paths={[card.photoPath]} label="到着の写真" />
+      )}
+      <div className="text-xs">
+        <p
+          className={`font-bold ${
+            place.kind === 'ok'
+              ? 'text-emerald-700'
+              : place.kind === 'unset'
+                ? 'text-slate-600'
+                : 'text-rose-700'
+          }`}
+        >
+          {placeLabel(place)}
+          {card.locChecked && place.kind !== 'ok' && '（確認済み）'}
+        </p>
+        {card.loc && (
+          <a
+            href={mapUrl(card.loc)}
+            target="_blank"
+            rel="noreferrer"
+            className="underline"
+          >
+            出勤した場所を地図で見る
+          </a>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function SmallButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void
+  children: ReactNode
+}) {
   return (
     <button
       type="button"
       onClick={onClick}
       className="shrink-0 rounded-full bg-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700"
     >
-      直す
+      {children}
     </button>
   )
 }
@@ -321,12 +453,12 @@ function TimeCardForm({
     setInput((i) => ({ ...i, ...patch }))
   const setBreak = (index: number, patch: { start?: string; end?: string }) =>
     set({
-      breaks: input.breaks.map((b, i) => (i === index ? { ...b, ...patch } : b)),
+      breaks: input.breaks.map((b, i) =>
+        i === index ? { ...b, ...patch } : b,
+      ),
     })
 
-  async function run(
-    action: () => Promise<{ ok: boolean; message: string }>,
-  ) {
+  async function run(action: () => Promise<{ ok: boolean; message: string }>) {
     setBusy(true)
     const result = await action()
     setBusy(false)
@@ -341,8 +473,10 @@ function TimeCardForm({
       !card &&
       state.timecards.some((c) => c.id === timeCardId(input.castId, input.date))
     )
-      return setError('この日の記録はもうあります。一覧の「直す」から直してください')
-    const built = buildTimeCard(input)
+      return setError(
+        'この日の記録はもうあります。一覧の「直す」から直してください',
+      )
+    const built = buildTimeCard(input, card)
     if ('error' in built) return setError(built.error)
     void run(() => saveTimeCard(built.card))
   }
@@ -397,8 +531,16 @@ function TimeCardForm({
               </label>
             </>
           )}
-          <TimeInput label="出勤" value={input.in} onChange={(v) => set({ in: v })} />
-          <TimeInput label="退勤" value={input.out} onChange={(v) => set({ out: v })} />
+          <TimeInput
+            label="出勤"
+            value={input.in}
+            onChange={(v) => set({ in: v })}
+          />
+          <TimeInput
+            label="退勤"
+            value={input.out}
+            onChange={(v) => set({ out: v })}
+          />
           {input.breaks.map((b, i) => (
             <div key={i} className="col-span-2 grid grid-cols-2 gap-3">
               <TimeInput
@@ -428,9 +570,32 @@ function TimeCardForm({
             現場
             <input
               className="field mt-1"
+              list="venue-names"
               maxLength={100}
               value={input.venue}
               onChange={(e) => set({ venue: e.target.value })}
+            />
+            <datalist id="venue-names">
+              {state.venues.map((v) => (
+                <option key={v.id} value={v.name} />
+              ))}
+            </datalist>
+          </label>
+          <label>
+            交通費（円）
+            <NumberField
+              className="field mt-1"
+              value={input.fareYen}
+              onChange={(fareYen) => set({ fareYen })}
+            />
+          </label>
+          <label>
+            区間
+            <input
+              className="field mt-1"
+              maxLength={100}
+              value={input.fareNote}
+              onChange={(e) => set({ fareNote: e.target.value })}
             />
           </label>
         </div>

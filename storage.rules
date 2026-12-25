@@ -28,5 +28,19 @@ service firebase.storage {
             && (!firestore.exists(/databases/(default)/documents/reports/$(reportId))
                 || firestore.get(/databases/(default)/documents/reports/$(reportId)).data.status == 'pending'));
     }
+
+    // 出勤のときの到着写真。撮り直しや差し替えができないよう、本人は上書きも削除もできない
+    match /arrival/{castId}/{cardId}/{file} {
+      allow read: if request.auth != null
+        && (request.auth.uid == castId || isAdmin());
+      // resource == null：まだない名前のときだけ（上書きも create として扱われるため）
+      allow create: if request.auth != null
+        && resource == null
+        && request.auth.uid == castId
+        && firestore.get(/databases/(default)/documents/casts/$(castId)).data.utageStatus == 'active'
+        && request.resource.contentType == 'image/jpeg'
+        && request.resource.size < 5 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
   }
 }

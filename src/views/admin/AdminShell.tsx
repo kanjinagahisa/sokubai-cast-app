@@ -6,6 +6,8 @@ import {
   Settings,
   ShieldCheck,
 } from 'lucide-react'
+import { needsPlaceCheck } from '../../lib/places'
+import { needsFareCheck } from '../../lib/timecards'
 import { useAppStore } from '../../store/AppStore'
 import type { AdminTab } from '../../types'
 import { AdminDirectory } from './AdminDirectory'
@@ -28,7 +30,10 @@ export function AdminShell() {
   const { state, setAdminTab } = useAppStore()
   const badges: Partial<Record<AdminTab, number>> = {
     approval: state.reports.filter((r) => r.status === 'pending').length,
-    timecards: state.timecards.filter((c) => c.fixRequest).length,
+    timecards: state.timecards.filter(
+      (c) =>
+        c.fixRequest || needsFareCheck(c) || needsPlaceCheck(c, state.venues),
+    ).length,
     directory: state.casts.filter(
       (c) => c.utageStatus === 'onboarding' || c.utageStatus === 'registered',
     ).length,

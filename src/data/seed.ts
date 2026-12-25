@@ -583,6 +583,7 @@ export function createSeedState(): AppState {
     applications: structuredClone(SAMPLE_APPLICATIONS),
     notifications: structuredClone(SAMPLE_NOTIFICATIONS),
     timecards: [],
+    venues: [],
     timecardMonth: jstDate(Date.now()).slice(0, 7),
     chatMessages: structuredClone(SAMPLE_CHAT),
     activeChatCastId: 'cast-haru',

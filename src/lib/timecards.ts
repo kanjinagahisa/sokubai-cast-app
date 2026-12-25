@@ -6,6 +6,10 @@ export const MAX_BREAKS = 3
 /** 出勤からこの時間を過ぎたら、退勤の押し忘れとして扱う（firestore.rules と同じ） */
 export const MAX_SHIFT_HOURS = 16
 
+/** 1日の交通費の上限（firestore.rules と同じ） */
+export const MAX_FARE_YEN = 100_000
+export const FARE_ERROR = '交通費は0〜100,000円の整数で入れてください'
+
 export type PunchKind = 'in' | 'breakStart' | 'breakEnd' | 'out'
 export type TimeCardStatus = 'working' | 'break' | 'done' | 'missing'
 
@@ -31,7 +35,8 @@ export function timeCardId(castId: string, date: string): string {
 
 export function timeCardStatus(card: TimeCard, now: number): TimeCardStatus {
   if (card.outAt) return 'done'
-  if (now - Date.parse(card.inAt) >= MAX_SHIFT_HOURS * 3600_000) return 'missing'
+  if (now - Date.parse(card.inAt) >= MAX_SHIFT_HOURS * 3600_000)
+    return 'missing'
   return card.breaks.some((b) => !b.end) ? 'break' : 'working'
 }
 
@@ -68,6 +73,15 @@ export function sumWorkMinutes(cards: TimeCard[]): number {
   return cards.reduce((sum, c) => sum + (workMinutes(c) ?? 0), 0)
 }
 
+export function sumFare(cards: TimeCard[]): number {
+  return cards.reduce((sum, c) => sum + (c.fareYen ?? 0), 0)
+}
+
+/** 交通費が入っていて、運営がまだ確認していない */
+export function needsFareCheck(card: TimeCard): boolean {
+  return Boolean(card.fareYen) && !card.fareChecked
+}
+
 export function minutesLabel(minutes: number): string {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
@@ -97,13 +111,24 @@ export interface TimeCardInput {
   in: string
   out: string
   breaks: { start: string; end: string }[]
+  fareYen: number
+  fareNote: string
 }
 
 /** 運営が入れた時刻から記録を作る。前の時刻より早いものは、日付をまたいだとみなす */
 export function buildTimeCard(
   input: TimeCardInput,
+  /** 直すとき。写真や場所はそのまま残す */
+  before?: TimeCard,
 ): { card: Omit<TimeCard, 'editedAt'> } | { error: string } {
-  if (!input.date || !input.in) return { error: '日付と出勤の時刻を入れてください' }
+  if (
+    !Number.isInteger(input.fareYen) ||
+    input.fareYen < 0 ||
+    input.fareYen > MAX_FARE_YEN
+  )
+    return { error: FARE_ERROR }
+  if (!input.date || !input.in)
+    return { error: '日付と出勤の時刻を入れてください' }
   const breaks = input.breaks.filter((b) => b.start || b.end)
   if (breaks.some((b) => !b.start || (!b.end && input.out)))
     return { error: '休憩は、始まりと終わりの両方を入れてください' }
@@ -118,6 +143,18 @@ export function buildTimeCard(
     last = at
     return new Date(at).toISOString()
   }
+  const fareNote = input.fareNote.trim().slice(0, 100)
+  const changed =
+    input.fareYen !== (before?.fareYen ?? 0) ||
+    fareNote !== (before?.fareNote ?? '')
+  // 運営が金額を入れた・直したときは、確認も済んだことにする
+  const fare = changed
+    ? { fareYen: input.fareYen, fareNote, fareChecked: true }
+    : {
+        fareYen: before?.fareYen ?? null,
+        fareNote,
+        fareChecked: before?.fareChecked ?? false,
+      }
   const card = {
     id: timeCardId(input.castId, input.date),
     castId: input.castId,
@@ -129,6 +166,11 @@ export function buildTimeCard(
       end: b.end ? next(b.end) : null,
     })),
     outAt: input.out ? next(input.out) : null,
+    photoPath: before?.photoPath ?? null,
+    loc: before?.loc ?? null,
+    // 運営が足した記録は、場所を確かめる対象にしない
+    locChecked: before?.locChecked ?? true,
+    ...fare,
     fixRequest: '',
   }
   if (last - base > MAX_SHIFT_HOURS * 3600_000)

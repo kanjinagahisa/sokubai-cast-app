@@ -33,7 +33,9 @@ import type {
   JobApplication,
   JobPosting,
   PerformanceReport,
+  GeoPoint,
   TimeCard,
+  Venue,
 } from '../types'
 import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
 import { SAMPLE_JOBS } from '../data/sampleJobs'
@@ -658,6 +660,12 @@ function toTimeCard(id: string, d: Record<string, unknown>): TimeCard {
       const start = at(`breakStart${n}`)
       return start ? [{ start, end: at(`breakEnd${n}`) }] : []
     }),
+    photoPath: (d.photoPath as string) ?? null,
+    loc: (d.loc as GeoPoint) ?? null,
+    locChecked: d.locChecked === true,
+    fareYen: (d.fareYen as number) ?? null,
+    fareNote: (d.fareNote as string) ?? '',
+    fareChecked: d.fareChecked === true,
     fixRequest: (d.fixRequest as string) ?? '',
     editedAt: at('editedAt'),
   }
@@ -696,7 +704,7 @@ export async function savePunch(
   castId: string,
   kind: PunchKind,
   card: TimeCard | undefined,
-  venue: string,
+  arrival?: { venue: string; photoPath: string; loc: GeoPoint | null },
 ): Promise<void> {
   const db = requireDb()
   const date = jstDate(Date.now())
@@ -705,7 +713,7 @@ export async function savePunch(
     const snap = await tx.get(ref)
     if (kind === 'in') {
       if (snap.exists()) throw new Error('今日はもう出勤しています')
-      tx.set(ref, { castId, date, venue, inAt: serverTimestamp() })
+      tx.set(ref, { castId, date, ...arrival, inAt: serverTimestamp() })
       return
     }
     if (!snap.exists()) throw new Error('出勤の記録がありません')
@@ -721,8 +729,19 @@ export async function savePunch(
   })
 }
 
-export async function saveFixRequest(id: string, text: string): Promise<void> {
-  await updateDoc(doc(requireDb(), 'timecards', id), { fixRequest: text })
+/** 1日の記録のうち、時刻以外の一部だけを変える */
+export type TimeCardPatch = Partial<
+  Pick<
+    TimeCard,
+    'fixRequest' | 'fareYen' | 'fareNote' | 'fareChecked' | 'locChecked'
+  >
+>
+
+export async function saveTimeCardPatch(
+  id: string,
+  patch: TimeCardPatch,
+): Promise<void> {
+  await updateDoc(doc(requireDb(), 'timecards', id), patch)
 }
 
 /** 運営が時刻を直す、または押し忘れた日の記録を足す */
@@ -735,6 +754,12 @@ export async function saveTimeCardDoc(
     date: card.date,
     venue: card.venue,
     inAt: at(card.inAt),
+    photoPath: card.photoPath,
+    loc: card.loc,
+    locChecked: card.locChecked,
+    fareYen: card.fareYen,
+    fareNote: card.fareNote,
+    fareChecked: card.fareChecked,
     editedAt: serverTimestamp(),
   }
   card.breaks.forEach((b, i) => {
@@ -747,4 +772,31 @@ export async function saveTimeCardDoc(
 
 export async function removeTimeCard(id: string): Promise<void> {
   await deleteDoc(doc(requireDb(), 'timecards', id))
+}
+
+// ---- 現場 ----
+
+export function listenVenues(
+  onData: (venues: Venue[]) => void,
+  onError?: (message: string) => void,
+): Unsubscribe {
+  return onSnapshot(
+    collection(requireDb(), 'venues'),
+    (snap) =>
+      onData(
+        snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<Venue, 'id'>) }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'ja')),
+      ),
+    (err) => onError?.(err.message),
+  )
+}
+
+export async function saveVenueDoc(venue: Venue): Promise<void> {
+  const { id, ...rest } = venue
+  await setDoc(doc(requireDb(), 'venues', id), rest)
+}
+
+export async function removeVenue(id: string): Promise<void> {
+  await deleteDoc(doc(requireDb(), 'venues', id))
 }

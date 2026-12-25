@@ -272,14 +272,36 @@ service cloud.firestore {
                 || (!blank('breakStart2') && stamps('breakStart3')))));
     }
 
+    // 出勤を押したときの場所。取れなかったときは null
+    function validPlace(loc) {
+      return loc == null
+        || (loc.keys().hasOnly(['lat', 'lng', 'acc'])
+          && loc.lat is number && loc.lat >= -90 && loc.lat <= 90
+          && loc.lng is number && loc.lng >= -180 && loc.lng <= 180
+          && loc.acc is number && loc.acc >= 0);
+    }
+
+    // 交通費は、運営が確認するまで本人が入れたり直したりできる
+    function claimsFare() {
+      return changedKeys().hasOnly(['fareYen', 'fareNote'])
+        && resource.data.get('fareChecked', false) == false
+        && request.resource.data.fareYen is int
+        && request.resource.data.fareYen >= 0
+        && request.resource.data.fareYen <= 100000
+        && isText(request.resource.data.fareNote, 100);
+    }
+
     function startsWork(cardId) {
       let d = request.resource.data;
-      return d.keys().hasOnly(['castId', 'date', 'venue', 'inAt'])
+      return d.keys().hasOnly(['castId', 'date', 'venue', 'inAt', 'photoPath', 'loc'])
         && d.castId == request.auth.uid
         && d.date == todayJst()
         && cardId == request.auth.uid + '_' + todayJst()
         && d.inAt == request.time
-        && isText(d.venue, 100);
+        && isText(d.venue, 100)
+        && d.photoPath is string
+        && d.photoPath.matches('arrival/' + request.auth.uid + '/' + cardId + '/[^/]+')
+        && validPlace(d.loc);
     }
 
     match /timecards/{cardId} {
@@ -290,14 +312,21 @@ service cloud.firestore {
             ? cardId.split('_')[0] == request.auth.uid
             : resource.data.castId == request.auth.uid));
       allow create: if isAdmin() || (isApprovedCast() && startsWork(cardId));
-      // 時刻を直せるのは運営だけ。本人にできるのは、次の打刻と、直しのお願い
+      // 時刻を直せるのは運営だけ。本人にできるのは、次の打刻、交通費、直しのお願い
       allow update: if isAdmin()
         || (isApprovedCast()
             && resource.data.castId == request.auth.uid
             && (punches()
+              || claimsFare()
               || (changedKeys().hasOnly(['fixRequest'])
                 && isText(request.resource.data.fixRequest, 300))));
       allow delete: if isAdmin();
+    }
+
+    // 現場の場所。出勤した場所と比べる
+    match /venues/{venueId} {
+      allow read: if canUse();
+      allow write: if isAdmin();
     }
 
     // ---- 掲示板 ----

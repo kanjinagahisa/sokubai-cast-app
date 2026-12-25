@@ -530,6 +530,8 @@ const clockIn = (db, uid, extra = {}, date = today) =>
       castId: uid,
       date,
       venue: '会場',
+      photoPath: `arrival/${uid}/${uid}_${date}/a.jpg`,
+      loc: { lat: 33.59, lng: 130.4, acc: 20 },
       inAt: serverTimestamp(),
       ...extra,
     })
@@ -562,6 +564,44 @@ await no('退勤まで一度に入れる', clockIn(M, 'me', stamp('outAt')))
 await ok('まだない自分の記録を確かめる', get(M, cardId('me')))
 await no('まだない他人の記録を確かめる', get(O, cardId('me')))
 await ok('出勤を打刻する', clockIn(M, 'me'))
+await ok('位置情報なしで出勤する', clockIn(M, 'me', { loc: null }))
+await no('写真なしで出勤する', clockIn(M, 'me', { photoPath: null }))
+await no(
+  '他人の写真で出勤する',
+  clockIn(M, 'me', { photoPath: `arrival/other/other_${today}/a.jpg` }),
+)
+await no(
+  '別の日の写真で出勤する',
+  clockIn(M, 'me', { photoPath: 'arrival/me/me_2020-01-01/a.jpg' }),
+)
+await no(
+  'おかしな位置で出勤する',
+  clockIn(M, 'me', { loc: { lat: 999, lng: 0, acc: 1 } }),
+)
+await no(
+  '場所を確認済みにして出勤する',
+  clockIn(M, 'me', { locChecked: true }),
+)
+const fare = { fareYen: 1200, fareNote: '博多〜小倉' }
+await ok('交通費を入れる', withCard({}, mine(fare)))
+await ok('交通費を直す', withCard({ ...fare, ...left }, mine({ ...fare, fareYen: 900 })))
+await no('マイナスの交通費', withCard({}, mine({ ...fare, fareYen: -1 })))
+await no('大きすぎる交通費', withCard({}, mine({ ...fare, fareYen: 100001 })))
+await no('小数の交通費', withCard({}, mine({ ...fare, fareYen: 10.5 })))
+await no(
+  '確認済みの交通費を直す',
+  withCard({ ...fare, fareChecked: true }, mine({ fareYen: 9000 })),
+)
+await no('交通費を自分で確認済みにする', withCard(fare, mine({ fareChecked: true })))
+await no('他人の交通費を入れる', withCard({}, upd(O, cardId('me'), fare)))
+await no('出勤した場所を書き換える', withCard({}, mine({ loc: null })))
+await no('写真を差し替える', withCard({}, mine({ photoPath: 'x' })))
+await ok('運営が交通費を確認する', withCard(fare, upd(R, cardId('me'), { fareChecked: true })))
+const venue = { name: '会場', address: '', lat: 33.59, lng: 130.4, radius: 300 }
+await ok('運営が現場を登録する', set(R, 'venues/v1', venue))
+await no('キャストが現場を登録する', set(M, 'venues/v1', venue))
+await ok('キャストが現場の一覧を見る', () => getDocs(collection(M, 'venues')))
+await no('承認待ちが現場の一覧を見る', () => getDocs(collection(W, 'venues')))
 await no('出勤を2回打刻する', withCard({}, clockIn(M, 'me')))
 await no('休憩に入る前に終わる', withCard({}, mine(stamp('breakEnd1'))))
 await no('休憩を2回目から始める', withCard({}, mine(stamp('breakStart2'))))
@@ -620,6 +660,22 @@ await ok('写真を付ける', put(me, 'evidence/me/r1/a.jpg'))
 await no('承認待ちが写真を置く', put(waiting, 'evidence/wait/r1/a.jpg'))
 await no('他人の場所に写真を置く', put(other, 'evidence/me/r1/b.jpg'))
 await no('写真以外を置く', put(me, 'evidence/me/r1/b.html', 'text/html'))
+await ok('到着の写真を送る', put(me, 'arrival/me/c1/a.jpg'))
+await no('到着の写真を差し替える', put(me, 'arrival/me/c1/a.jpg'))
+await no('到着の写真を自分で消す', () =>
+  deleteObject(ref(me.storage(), 'arrival/me/c1/a.jpg')),
+)
+await no('他人の到着の写真を見る', () =>
+  getBytes(ref(other.storage(), 'arrival/me/c1/a.jpg')),
+)
+await no('他人の場所に到着の写真を置く', put(other, 'arrival/me/c1/b.jpg'))
+await no('承認待ちが到着の写真を置く', put(waiting, 'arrival/wait/c1/a.jpg'))
+await ok('運営が到着の写真を見る', () =>
+  getBytes(ref(reviewer.storage(), 'arrival/me/c1/a.jpg')),
+)
+await ok('運営が到着の写真を消す', () =>
+  deleteObject(ref(reviewer.storage(), 'arrival/me/c1/a.jpg')),
+)
 await no('他人の写真を見る', () =>
   getBytes(ref(other.storage(), 'evidence/me/r1/a.jpg')),
 )

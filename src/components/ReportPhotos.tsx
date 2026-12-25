@@ -138,14 +138,23 @@ export function ReportPhotoPicker({
   )
 }
 
-/** 提出したレポートの画像。提出履歴と運営の承認画面で使う */
-export function ReportPhotoList({ paths = [] }: { paths?: string[] }) {
+/** 保存してある画像。提出履歴、運営の承認画面、勤怠で使う */
+export function ReportPhotoList({
+  paths = [],
+  label = 'イベント画像',
+}: {
+  paths?: string[]
+  label?: string
+}) {
   if (paths.length === 0) return null
   return (
     <ul className="report-photos mt-2">
       {paths.map((path, i) => (
         <li key={path}>
-          <SavedPhoto path={path} label={`イベント画像 ${i + 1}`} />
+          <SavedPhoto
+            path={path}
+            label={paths.length > 1 ? `${label} ${i + 1}` : label}
+          />
         </li>
       ))}
     </ul>
@@ -173,7 +182,7 @@ function SavedPhoto({ path, label }: { path: string; label: string }) {
   )
 }
 
-function PhotoThumb({ url, label }: { url: string; label: string }) {
+export function PhotoThumb({ url, label }: { url: string; label: string }) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
     if (!open) return
