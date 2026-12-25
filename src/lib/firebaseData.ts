@@ -74,6 +74,7 @@ const OWN_FIELDS = [
   'attendanceCount',
   'attendanceStreak',
   'lastAttendanceDate',
+  'lastGameDate',
 ] as const satisfies readonly (keyof PublicProfile)[]
 
 export async function ensureCastProfile(

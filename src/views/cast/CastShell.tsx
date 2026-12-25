@@ -12,6 +12,7 @@ import { CastRankings } from './CastRankings'
 import { CastReports } from './CastReports'
 import { CastCommunity } from './CastCommunity'
 import { CastJobs } from './CastJobs'
+import { TouchGame } from './TouchGame'
 import './castWa.css'
 import './castWide.css'
 import { CAST_NAV, homeAsset, type CommunityPane } from './castNav'
@@ -64,6 +65,7 @@ export function CastShell() {
   }
 
   if (state.castTab === 'home') return <CastGameHome onOpen={open} />
+  if (state.castTab === 'game') return <TouchGame onExit={() => open('home')} />
 
   return (
     <div className="wa-page mx-auto flex min-h-[calc(100vh-57px)] max-w-lg flex-col px-3 pb-28 pt-3 sm:px-5">

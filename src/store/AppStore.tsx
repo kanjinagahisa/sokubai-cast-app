@@ -42,6 +42,7 @@ import {
   ATTENDANCE_COINS,
   ATTENDANCE_MILESTONES,
   ATTENDANCE_PTS,
+  GAME_COINS,
   GACHA_COST_1,
   GACHA_COST_3,
   GACHA_REFUND,
@@ -153,6 +154,8 @@ interface AppStoreValue {
     currency: 'coin' | 'achievement_pt',
   ) => { ok: boolean; message: string }
   claimLoginBonus: (castId: string) => { ok: boolean; message: string }
+  /** もらえたコインの数を返す。今日もう受け取っていれば0 */
+  claimGameBonus: (castId: string, stars: number) => number
   /** 出勤・休憩・退勤を記録する。出勤したときは出勤ボーナスも入る */
   punch: (
     kind: PunchKind,
@@ -701,6 +704,24 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })
     return result
   }, [applyNow])
+
+  const claimGameBonus = useCallback(
+    (castId: string, stars: number) => {
+      let coins = 0
+      applyNow((s) => {
+        coins = 0
+        const today = todayKey()
+        const casts = s.casts.map((cast) => {
+          if (cast.id !== castId || cast.lastGameDate === today) return cast
+          coins = GAME_COINS[stars - 1] ?? 0
+          return { ...cast, coins: cast.coins + coins, lastGameDate: today }
+        })
+        return { ...s, casts }
+      })
+      return coins
+    },
+    [applyNow],
+  )
 
   const claimAttendanceBonus = useCallback((castId: string) => {
     let result = { ok: false, message: '今日はすでに出勤済みです' }
@@ -1658,6 +1679,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     enableFullTryOnMode,
     purchasePart,
     claimLoginBonus,
+    claimGameBonus,
     punch,
     patchTimeCard,
     saveTimeCard,

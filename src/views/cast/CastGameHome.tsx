@@ -124,6 +124,13 @@ export function CastGameHome({
         </div>
         <button
           type="button"
+          className="gh-game"
+          onClick={() => onOpen('game')}
+        >
+          <img src={homeAsset('lan_game')} alt="ミニゲーム" />
+        </button>
+        <button
+          type="button"
           className="gh-gear"
           onClick={() => setSettingsModalOpen(true)}
         >

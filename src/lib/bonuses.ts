@@ -63,6 +63,9 @@ export const ATTENDANCE_MILESTONES: {
   },
 ]
 
+/** ミニゲームのコイン。1日1回、星1つ・2つ・3つの順 */
+export const GAME_COINS = [30, 50, 80] as const
+
 export function todayKey(d = new Date()): string {
   const y = d.getFullYear()
   const m = String(d.getMonth() + 1).padStart(2, '0')

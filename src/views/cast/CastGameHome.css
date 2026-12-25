@@ -168,6 +168,14 @@
   background: #ff3b3b;
   border: 2px solid #fff;
 }
+.gh-game {
+  position: absolute;
+  left: calc(16 * var(--u));
+  top: calc(196 * var(--u));
+  z-index: 2;
+  width: calc(104 * var(--u));
+  transform-origin: top center;
+}
 .gh-gear {
   left: calc(1197 * var(--u));
   top: calc(13 * var(--u));
@@ -317,6 +325,9 @@
   .gh-stage .gh-switch {
     left: calc(14 * var(--u) + env(safe-area-inset-left));
   }
+  .gh-game {
+    left: calc(16 * var(--u) + env(safe-area-inset-left));
+  }
   .gh-coin,
   .gh-point,
   .gh-lanterns,
@@ -359,6 +370,11 @@
   .gh-stage .gh-switch {
     left: calc(8 * var(--p));
     top: calc(90 * var(--p));
+  }
+  .gh-game {
+    left: calc(8 * var(--p));
+    top: calc(134 * var(--p));
+    width: calc(62 * var(--p));
   }
   .gh-name-rank {
     font-size: calc(10.5 * var(--p));

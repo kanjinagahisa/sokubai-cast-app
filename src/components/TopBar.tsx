@@ -10,8 +10,9 @@ export function TopBar() {
   const isCast = state.role === 'cast'
   const hideForDeck = isBiz && state.clientPresentationMode
 
-  // ゲーム風ホームは画面全体を使うので、上のバーを出さない
-  if (hideForDeck || (isCast && state.castTab === 'home')) {
+  // ゲーム風ホームとミニゲームは画面全体を使うので、上のバーを出さない
+  const fullScreen = state.castTab === 'home' || state.castTab === 'game'
+  if (hideForDeck || (isCast && fullScreen)) {
     return (
       <>
         <SettingsModal />

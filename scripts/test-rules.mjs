@@ -280,6 +280,9 @@ await no('日当ランクを変える', upd(M, 'casts/me', { dailyWageHintRank: 
 await no('得意度を変える', upd(M, 'casts/me', { categoryScores: {} }))
 await no('指名対象にする', upd(M, 'casts/me', { nominationEligible: true }))
 await no('自分を消して作り直す', del(M, 'casts/me'))
+await ok('ミニゲームのコイン', upd(M, 'casts/me', { coins: increment(80), lastGameDate: today }))
+await no('ミニゲームの日付に長い文字', upd(M, 'casts/me', { lastGameDate: 'x'.repeat(11) }))
+await no('ミニゲームでPtを増やす', upd(M, 'casts/me', { points: increment(1), lastGameDate: today }))
 const attend = (pts, date = today) => ({
   points: increment(pts),
   coins: increment(300),

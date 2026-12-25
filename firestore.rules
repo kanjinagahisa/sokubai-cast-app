@@ -98,7 +98,8 @@ service cloud.firestore {
         && d.areas is list && d.areas.size() <= 10
         && d.coins is number && d.coins >= 0
         && d.unlockedPartIds is list && d.unlockedPartIds.size() <= 500
-        && d.equipped is map;
+        && d.equipped is map
+        && (d.get('lastGameDate', null) == null || isText(d.lastGameDate, 10));
     }
 
     // 日本時間の今日（YYYY-MM-DD）
@@ -144,7 +145,7 @@ service cloud.firestore {
           'avatarName', 'points', 'coins', 'unlockedPartIds', 'equipped', 'speechBubble',
           'areas', 'categoryScores', 'availability', 'nominationEligible', 'utageStatus',
           'dailyWageHintRank', 'loginDayIndex', 'loginStreak', 'lastLoginClaimDate',
-          'attendanceCount', 'attendanceStreak', 'lastAttendanceDate', 'cheeredBy'])
+          'attendanceCount', 'attendanceStreak', 'lastAttendanceDate', 'lastGameDate', 'cheeredBy'])
         && request.resource.data.points == 0
         && request.resource.data.coins <= 100
         && request.resource.data.nominationEligible == false
@@ -168,7 +169,7 @@ service cloud.firestore {
             && changedKeys().hasOnly([
               'avatarName', 'points', 'coins', 'unlockedPartIds', 'equipped', 'speechBubble',
               'areas', 'availability', 'loginDayIndex', 'loginStreak', 'lastLoginClaimDate',
-              'attendanceCount', 'attendanceStreak', 'lastAttendanceDate']))
+              'attendanceCount', 'attendanceStreak', 'lastAttendanceDate', 'lastGameDate']))
         || (isApprovedCast() && !isOwnerUid(castId) && cheers());
       allow delete: if isAdmin();
     }

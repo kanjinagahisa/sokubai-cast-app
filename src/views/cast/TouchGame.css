@@ -1,0 +1,457 @@
+/* ミニゲーム「呼びこみタッチ」 */
+.tg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #1a1420;
+  color: #2a1a10;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.tg button {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tg button:focus-visible {
+  outline: 3px solid #ffe08a;
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+.tg-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  /* 手前の人が見やすいように、少しぼかす */
+  filter: blur(1.5px);
+  transform: scale(1.02);
+}
+.tg-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* 歩く人。押せる広さは体の幅（絵の左右には余白がある） */
+.tg-walker {
+  position: absolute;
+  left: 0;
+  bottom: var(--foot);
+  z-index: var(--z);
+  width: calc(var(--h) * 0.42);
+  height: var(--h);
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+  animation: tg-walk linear both;
+}
+.tg-walker[data-lane='0'] {
+  --h: 40dvh;
+  --foot: 24dvh;
+  --z: 1;
+}
+.tg-walker[data-lane='1'] {
+  --h: 45dvh;
+  --foot: 11dvh;
+  --z: 2;
+  animation-direction: reverse;
+}
+.tg-walker[data-lane='2'] {
+  --h: 50dvh;
+  --foot: -1dvh;
+  --z: 3;
+}
+@keyframes tg-walk {
+  from {
+    transform: translateX(-130%);
+  }
+  to {
+    transform: translateX(calc(100vw + 30%));
+  }
+}
+.tg-figure {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: auto;
+  height: 100%;
+  max-width: none;
+  translate: -50%;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.4));
+  animation: tg-bob 0.44s ease-in-out infinite alternate;
+}
+@keyframes tg-bob {
+  to {
+    transform: translateY(-2.5%) rotate(1.2deg);
+  }
+}
+.tg-walker.is-happy,
+.tg[data-phase='paused'] :is(.tg-walker, .tg-figure) {
+  animation-play-state: paused;
+}
+.tg-walker.is-happy .tg-figure {
+  animation: tg-hop 0.7s ease-out both;
+}
+@keyframes tg-hop {
+  25% {
+    transform: translateY(-9%);
+  }
+  50% {
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.tg-walker.is-sorry .tg-figure {
+  opacity: 0.6;
+}
+
+/* ふきだし。色だけでなく、しるしと言葉でも見分けられるようにする */
+.tg-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.3em 0.75em;
+  border: 2px solid #8a7a5c;
+  border-radius: 99px;
+  background: #fff;
+  color: #2a1a10;
+  font-weight: 800;
+  font-size: 15px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.tg-bubble svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
+.tg-bubble.tg-keen {
+  border-color: #9a2119;
+  background: #ffe9e6;
+  color: #9a2119;
+}
+.tg-bubble.tg-gold {
+  border-color: #8a5a00;
+  background: #ffd95a;
+  color: #4a2f00;
+}
+.tg-bubble.tg-busy {
+  border-color: #fff;
+  background: #17244d;
+  color: #fff;
+}
+.tg-bubble.tg-busy svg {
+  fill: none;
+}
+.tg-bubble.tg-thanks {
+  border-color: #14532d;
+  background: #14532d;
+  color: #fff;
+}
+.tg-walker .tg-bubble {
+  position: absolute;
+  left: 50%;
+  top: 9%;
+  z-index: 1;
+  translate: -50% -100%;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 0.35);
+}
+.tg-walker .tg-bubble:is(.tg-keen, .tg-gold, .tg-busy, .tg-thanks) {
+  animation: tg-pop 0.2s ease-out;
+}
+@keyframes tg-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+.tg-points {
+  position: absolute;
+  left: 50%;
+  top: 24%;
+  z-index: 1;
+  translate: -50%;
+  color: #ffe08a;
+  font-weight: 900;
+  font-size: 30px;
+  line-height: 1;
+  paint-order: stroke;
+  -webkit-text-stroke: 6px #2a1a10;
+  animation: tg-rise 0.7s ease-out both;
+}
+.is-sorry .tg-points {
+  color: #c8d6ff;
+}
+@keyframes tg-rise {
+  from {
+    transform: translateY(20px) scale(0.7);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+/* 上の表示 */
+.tg-hud {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top))
+    max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.tg-hud p {
+  position: relative;
+  overflow: hidden;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 2px solid #c99a45;
+  border-radius: 10px;
+  background: #17244d;
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 28px;
+  white-space: nowrap;
+}
+.tg-hud p b {
+  margin-inline: 3px;
+  color: #ffe08a;
+  font-size: 23px;
+  font-variant-numeric: tabular-nums;
+}
+.tg-time i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: #ffe08a;
+  transform-origin: left;
+}
+.tg-hud .tg-combo {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  min-height: 0;
+  padding: 0 14px;
+  border-color: #f0d48c;
+  border-radius: 99px;
+  background: #9a2119;
+  translate: -50%;
+  animation: tg-pop 0.2s ease-out;
+}
+.tg-tools {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  pointer-events: auto;
+}
+.tg-tools button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #c99a45;
+  border-radius: 10px;
+  background: #17244d;
+  color: #fff;
+}
+
+/* 説明と結果 */
+.tg-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 64px 14px 14px;
+  background: rgb(8 10 28 / 0.6);
+}
+.tg-panel {
+  width: min(100%, 380px);
+  max-height: 100%;
+  overflow: auto;
+  padding: 18px;
+  border: 3px solid #c99a45;
+  border-radius: 14px;
+  background: #fbf4e2;
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.tg-panel h2 {
+  font-family: 'Shippori Mincho', 'Noto Sans JP', serif;
+  font-weight: 800;
+  font-size: 25px;
+  line-height: 1.4;
+}
+.tg-rules {
+  margin: 12px 0;
+  text-align: left;
+}
+.tg-rules li {
+  display: grid;
+  grid-template-columns: 124px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid #e2cf9f;
+  font-weight: 700;
+}
+.tg-rules .tg-bubble {
+  justify-content: center;
+}
+.tg-note,
+.tg-best {
+  color: #6b563c;
+  font-size: 13px;
+}
+.tg-reward {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #f2dfae;
+  font-weight: 800;
+}
+.tg-face {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 4px;
+  border: 2px solid #c99a45;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe3ec, #f3a5bd);
+}
+.tg-stars {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tg-stars svg {
+  width: 34px;
+  height: 34px;
+  fill: #e6d8b4;
+  color: #b9a67c;
+}
+.tg-stars .is-on {
+  fill: #f5b921;
+  color: #8a5a00;
+}
+.tg-total b {
+  font-size: 40px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.tg-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.tg-actions button {
+  flex: 1;
+  min-height: 48px;
+  border: 1.5px solid #c99a45;
+  border-radius: 10px;
+  background: #fff;
+  font-weight: 800;
+  font-size: 15px;
+}
+.tg-actions .tg-go {
+  flex: 1.6;
+  border-color: #9a2119;
+  background: #9a2119;
+  color: #fff;
+}
+
+/* 縦向き：横幅がせまいので、人を小さくして列の間をあける */
+@media (max-aspect-ratio: 1/1) {
+  .tg-walker[data-lane='0'] {
+    --h: min(28dvh, 66vw);
+    --foot: 32dvh;
+  }
+  .tg-walker[data-lane='1'] {
+    --h: min(32dvh, 74vw);
+    --foot: 16dvh;
+  }
+  .tg-walker[data-lane='2'] {
+    --h: min(36dvh, 82vw);
+    --foot: 0dvh;
+  }
+}
+
+/* 横向きのスマホ：説明と結果を低くおさめる */
+@media (max-height: 520px) and (orientation: landscape) {
+  .tg-cover {
+    padding: 8px 118px;
+  }
+  .tg-panel {
+    width: min(100%, 560px);
+    padding: 12px 18px;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .tg-panel h2 {
+    font-size: 21px;
+  }
+  .tg-rules {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin: 8px 0;
+    text-align: center;
+  }
+  .tg-rules li {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    align-content: start;
+    gap: 3px;
+  }
+  .tg-face {
+    display: none;
+  }
+  .tg-stars svg {
+    width: 26px;
+    height: 26px;
+  }
+  .tg-total b {
+    font-size: 30px;
+  }
+  .tg-reward {
+    margin-top: 5px;
+    padding-block: 3px;
+  }
+  .tg-actions {
+    margin-top: 8px;
+  }
+  .tg-actions button {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tg-figure {
+    animation: none;
+  }
+}
+/* いちばん小さいスマホ */
+@media (max-width: 340px) {
+  .tg-panel {
+    padding: 14px;
+  }
+}

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { CalendarCheck, Gift, Shirt } from 'lucide-react'
+import { CalendarCheck, Gamepad2, Gift, Shirt } from 'lucide-react'
 import { CategoryRadarChart } from '../../components/CategoryRadarChart'
 import { MobageAvatar } from '../../components/MobageAvatar'
 import { RankBadge } from '../../components/RankBadge'
@@ -7,6 +7,7 @@ import {
   ATTENDANCE_COINS,
   ATTENDANCE_MILESTONES,
   ATTENDANCE_PTS,
+  GAME_COINS,
   getLoginRewards,
   todayKey,
 } from '../../lib/bonuses'
@@ -43,6 +44,7 @@ export function CastHome() {
   const today = todayKey()
   const loginClaimable = currentCast.lastLoginClaimDate !== today
   const attended = currentCast.lastAttendanceDate === today
+  const played = currentCast.lastGameDate === today
   const loginRewards = useMemo(() => getLoginRewards(), [])
   const topCategory = [...CATEGORIES].sort(
     (a, b) => currentCast.categoryScores[b] - currentCast.categoryScores[a],
@@ -168,6 +170,20 @@ export function CastHome() {
             className={`wa-badge ${attended ? 'wa-badge-done' : ''}`}
           >
             {attended ? '勤怠を見る' : '出勤する'}
+          </span>
+        </button>
+        <button type="button" className="wa-row" onClick={() => setCastTab('game')}>
+          <span className="wa-crest">
+            <Gamepad2 className="h-4 w-4" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-sm">ミニゲーム「呼びこみタッチ」</b>
+            <small className="text-xs text-[var(--wa-sub)]">
+              1日1回 +{GAME_COINS[0]}〜{GAME_COINS[2]}コイン
+            </small>
+          </span>
+          <span className={`wa-badge ${played ? 'wa-badge-done' : ''}`}>
+            {played ? '受取済み' : '遊ぶ'}
           </span>
         </button>
         <div className="px-3.5 py-3">

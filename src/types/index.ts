@@ -25,6 +25,7 @@ export type CastTab =
   | 'ranking'
   | 'reports'
   | 'community'
+  | 'game'
 export type AdminTab =
   | 'directory'
   | 'approval'
@@ -69,6 +70,8 @@ export interface CastProfile {
   attendanceCount: number
   attendanceStreak: number
   lastAttendanceDate: string | null
+  /** ミニゲームのコインを最後に受け取った日。まだの人にはない */
+  lastGameDate?: string | null
   cheeredBy: string[]
 }
 
