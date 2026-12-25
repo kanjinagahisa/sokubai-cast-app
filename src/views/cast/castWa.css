@@ -344,6 +344,17 @@
   font-size: 14px;
   font-weight: 700;
 }
+/* マイページの中の選ぶボタンは、和風の色にそろえる */
+.wa-mypage .check-chip {
+  border-color: var(--wa-gold);
+  background: #fff;
+  color: var(--wa-ink);
+}
+.wa-mypage .check-chip:has(:checked) {
+  border-color: var(--wa-navy);
+  background: var(--wa-navy);
+  color: #fff;
+}
 .wa-progress {
   height: 10px;
   overflow: hidden;

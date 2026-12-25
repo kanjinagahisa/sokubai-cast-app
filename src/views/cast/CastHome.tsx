@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { CalendarCheck, Gamepad2, Gift, Shirt } from 'lucide-react'
 import { CategoryRadarChart } from '../../components/CategoryRadarChart'
 import { MobageAvatar } from '../../components/MobageAvatar'
+import { CheckChips } from '../../components/CheckChips'
 import { RankBadge } from '../../components/RankBadge'
+import { useToast } from '../../components/WaParts'
 import {
   ATTENDANCE_COINS,
   ATTENDANCE_MILESTONES,
@@ -12,12 +14,17 @@ import {
   todayKey,
 } from '../../lib/bonuses'
 import {
+  AREAS,
   areasLabel,
   CATEGORIES,
   getNextOverallRankProgress,
   hasScores,
+  joinWorkDays,
   NOT_ENTERED,
   pointsToRank,
+  sortAreas,
+  splitWorkDays,
+  WORK_DAYS,
 } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
 import { PaySection } from './PaySection'
@@ -28,13 +35,16 @@ export function CastHome() {
     state,
     currentCast,
     claimLoginBonus,
-    updateSpeechBubble,
+    updatePublicProfile,
     setCastTab,
   } = useAppStore()
   const [loginOpen, setLoginOpen] = useState(false)
   const [stampFlash, setStampFlash] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [bubbleDraft, setBubbleDraft] = useState(currentCast.speechBubble)
+  const [bubbleDraft, setBubbleDraft] = useState('')
+  const [areas, setAreas] = useState<string[]>([])
+  const [days, setDays] = useState<string[]>([])
+  const [toastView, toast] = useToast()
 
   const rank = pointsToRank(currentCast.points, state.settings.rankThresholds)
   const progress = getNextOverallRankProgress(
@@ -59,6 +69,23 @@ export function CastHome() {
     claimLoginBonus(currentCast.id)
     setStampFlash(true)
     window.setTimeout(() => setStampFlash(false), 900)
+  }
+
+  function startEdit() {
+    setBubbleDraft(currentCast.speechBubble)
+    setAreas(currentCast.areas)
+    setDays(splitWorkDays(currentCast.availability))
+    setEditing(true)
+  }
+
+  function saveEdit() {
+    updatePublicProfile(currentCast.id, {
+      speechBubble: bubbleDraft,
+      areas: sortAreas(areas),
+      availability: joinWorkDays(days),
+    })
+    setEditing(false)
+    toast('保存しました')
   }
 
   return (
@@ -235,12 +262,9 @@ export function CastHome() {
           <button
             type="button"
             className="btn-cast-pearl"
-            onClick={() => {
-              setBubbleDraft(currentCast.speechBubble)
-              setEditing((v) => !v)
-            }}
+            onClick={() => (editing ? setEditing(false) : startEdit())}
           >
-            {editing ? 'やめる' : 'ひとことを編集'}
+            {editing ? 'やめる' : '編集する'}
           </button>
         </div>
         <dl>
@@ -248,25 +272,13 @@ export function CastHome() {
             <dt>ひとこと</dt>
             <dd>
               {editing ? (
-                <span className="flex gap-2">
-                  <input
-                    className="field min-w-0 flex-1 !py-1.5"
-                    aria-label="ひとこと"
-                    value={bubbleDraft}
-                    maxLength={40}
-                    onChange={(e) => setBubbleDraft(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="btn-cast-primary shrink-0 !px-3 !py-1.5 !text-xs"
-                    onClick={() => {
-                      updateSpeechBubble(currentCast.id, bubbleDraft)
-                      setEditing(false)
-                    }}
-                  >
-                    保存
-                  </button>
-                </span>
+                <input
+                  className="field !py-1.5"
+                  aria-label="ひとこと"
+                  value={bubbleDraft}
+                  maxLength={40}
+                  onChange={(e) => setBubbleDraft(e.target.value)}
+                />
               ) : (
                 currentCast.speechBubble
               )}
@@ -274,12 +286,47 @@ export function CastHome() {
           </div>
           <div className="wa-row">
             <dt>活動エリア</dt>
-            <dd>{areasLabel(currentCast.areas)}</dd>
+            <dd>
+              {editing ? (
+                <CheckChips
+                  label="活動エリア（いくつでも）"
+                  hideLabel
+                  options={AREAS}
+                  value={areas}
+                  onChange={setAreas}
+                />
+              ) : (
+                areasLabel(currentCast.areas)
+              )}
+            </dd>
           </div>
           <div className="wa-row">
             <dt>働ける日</dt>
-            <dd>{currentCast.availability || NOT_ENTERED}</dd>
+            <dd>
+              {editing ? (
+                <CheckChips
+                  label="働ける日（いくつでも）"
+                  hideLabel
+                  options={WORK_DAYS}
+                  value={days}
+                  onChange={setDays}
+                />
+              ) : (
+                currentCast.availability || NOT_ENTERED
+              )}
+            </dd>
           </div>
+          {editing && (
+            <div className="wa-row">
+              <button
+                type="button"
+                className="btn-cast-primary w-full"
+                onClick={saveEdit}
+              >
+                保存する
+              </button>
+            </div>
+          )}
           <div className="wa-row">
             <dt>ID</dt>
             <dd className="font-numeric">
@@ -289,6 +336,7 @@ export function CastHome() {
         </dl>
       </section>
 
+      {toastView}
 
       {loginOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">

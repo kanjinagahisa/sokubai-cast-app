@@ -1,4 +1,5 @@
 import type {
+  ActivityArea,
   AppSettings,
   CastProfile,
   CategoryScores,
@@ -29,6 +30,20 @@ export const AREAS = ['福岡', '北九州', '関西', '関東', '九州その�
 
 /** 働ける日。casts.availability には「土曜・日曜」のようにつないで保存する */
 export const WORK_DAYS = ['平日', '土曜', '日曜', '祝日'] as const
+
+export function splitWorkDays(availability: string): string[] {
+  const picked = availability.split('・')
+  return WORK_DAYS.filter((day) => picked.includes(day))
+}
+
+/** 選んだ順ではなく、いつも同じ順で保存する */
+export function joinWorkDays(days: string[]): string {
+  return WORK_DAYS.filter((day) => days.includes(day)).join('・')
+}
+
+export function sortAreas(areas: string[]): ActivityArea[] {
+  return AREAS.filter((area) => areas.includes(area))
+}
 
 /** 登録したての人や、入れる欄がなかったころに登録した人は空 */
 export const NOT_ENTERED = '未入力'

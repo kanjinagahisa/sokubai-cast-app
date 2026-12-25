@@ -176,7 +176,11 @@ interface AppStoreValue {
   saveVenue: (venue: Venue) => Promise<{ ok: boolean; message: string }>
   deleteVenue: (id: string) => Promise<{ ok: boolean; message: string }>
   cheerCast: (targetId: string) => { ok: boolean; message: string }
-  updateSpeechBubble: (castId: string, text: string) => void
+  /** マイページで直せる、ほかのキャストにも見える項目 */
+  updatePublicProfile: (
+    castId: string,
+    input: Pick<CastProfile, 'speechBubble' | 'areas' | 'availability'>,
+  ) => void
   runGacha: (castId: string, pulls: 1 | 3) => { ok: boolean; message: string }
   clearGacha: () => void
   submitReport: (input: {
@@ -996,16 +1000,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return result
   }, [applyNow, live])
 
-  const updateSpeechBubble = useCallback((castId: string, text: string) => {
-    setState((s) => ({
-      ...s,
-      casts: s.casts.map((cast) =>
-        cast.id === castId
-          ? { ...cast, speechBubble: text.slice(0, 40) }
-          : cast,
-      ),
-    }))
-  }, [])
+  const updatePublicProfile = useCallback<AppStoreValue['updatePublicProfile']>(
+    (castId, input) => {
+      const speechBubble = input.speechBubble.slice(0, 40)
+      setState((s) => ({
+        ...s,
+        casts: s.casts.map((cast) =>
+          cast.id === castId ? { ...cast, ...input, speechBubble } : cast,
+        ),
+      }))
+    },
+    [],
+  )
 
   const runGacha = useCallback((castId: string, pulls: 1 | 3) => {
     let result = { ok: false, message: 'ガチャに失敗しました' }
@@ -1688,7 +1694,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     saveVenue,
     deleteVenue,
     cheerCast,
-    updateSpeechBubble,
+    updatePublicProfile,
     runGacha,
     clearGacha,
     submitReport,
