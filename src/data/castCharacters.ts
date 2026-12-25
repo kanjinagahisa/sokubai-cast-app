@@ -47,7 +47,7 @@ interface CharacterDef {
 }
 
 export const CAST_CHARACTERS: CharacterDef[] = [
-  { id: 'f01', name: 'さくら', title: '桜通りの看板娘', gender: '女性', rarity: 'N', intro: '元気なあいさつが得意。通りの人気者。', anchor: anchor([232, 200], [272, 194], [246, 123], 106), starter: true },
+  { id: 'f01', name: 'さくら', title: '桜通りの看板娘', gender: '女性', rarity: 'N', intro: '元気なあいさつが得意。通りの人気者。', anchor: anchor([232, 200], [272, 194], [248, 123], 101), starter: true },
   { id: 'f02', name: 'すず', title: '夏祭りの売り子', gender: '女性', rarity: 'N', intro: '風鈴みたいに涼しい声で呼びこみ中。', anchor: anchor([231, 165], [264, 160], [247, 97], 93) },
   { id: 'f03', name: 'こはる', title: '春のかけだしPR', gender: '女性', rarity: 'N', intro: 'まだ新人。メモ帳はいつもびっしり。', anchor: anchor([230, 164], [262, 160], [245, 97], 93) },
   { id: 'f04', name: 'つむぎ', title: 'お茶屋の若おかみ', gender: '女性', rarity: 'R', intro: '一杯のお茶でお客さんと仲よくなる。', anchor: anchor([232, 155], [260, 153], [249, 97], 78) },

@@ -1,7 +1,12 @@
 import type { CSSProperties } from 'react'
 import { CHARA_H, CHARA_W, getCharacter } from '../data/castCharacters'
 import { getMobageItem, mobageSrc } from '../data/mobageCatalog'
-import { AccessoryArt } from './Accessories'
+import { AccessoryArt, AccessoryShade } from './Accessories'
+
+/** 頭のアイテムを傾けるときの中心。ひたいの高さで回すと、左右にはみ出さない */
+const HEAD_PIVOT_Y = 42
+/** かみの形は顔ほどかたむいて見えないので、頭のアイテムは少しだけ傾ける */
+const HEAD_TILT = 0.6
 
 /** キャラの絵に、頭と顔のアイテムを正しい位置・かたむきで重ねて描く */
 export function CharaFigure({
@@ -44,8 +49,9 @@ export function CharaFigure({
         <AccessoryArt id={face} />
       </g>
       <g
-        transform={`translate(${anchor.head.x} ${anchor.head.y}) rotate(${anchor.tilt}) scale(${anchor.headWidth / 100})`}
+        transform={`translate(${anchor.head.x} ${anchor.head.y}) scale(${anchor.headWidth / 100}) rotate(${anchor.tilt * HEAD_TILT} 0 ${HEAD_PIVOT_Y})`}
       >
+        <AccessoryShade id={head} />
         <AccessoryArt id={head} />
       </g>
     </svg>
