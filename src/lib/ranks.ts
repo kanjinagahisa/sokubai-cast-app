@@ -1,5 +1,4 @@
 import type {
-  ActivityArea,
   AppSettings,
   CastProfile,
   CategoryScores,
@@ -26,8 +25,6 @@ export const CATEGORIES = [
   'サービス案内',
 ] as const
 
-export const AREAS = ['福岡', '北九州', '関西', '関東', '九州その他'] as const
-
 /** 働ける日。casts.availability には「土曜・日曜」のようにつないで保存する */
 export const WORK_DAYS = ['平日', '土曜', '日曜', '祝日'] as const
 
@@ -41,15 +38,12 @@ export function joinWorkDays(days: string[]): string {
   return WORK_DAYS.filter((day) => days.includes(day)).join('・')
 }
 
-export function sortAreas(areas: string[]): ActivityArea[] {
-  return AREAS.filter((area) => areas.includes(area))
-}
-
 /** 登録したての人や、入れる欄がなかったころに登録した人は空 */
 export const NOT_ENTERED = '未入力'
 
 export function areasLabel(areas: string[]): string {
-  return areas.join('・') || NOT_ENTERED
+  // 「九州・沖縄」と区切りがまぎれないよう、読点でつなぐ
+  return areas.join('、') || NOT_ENTERED
 }
 
 /** 得意度は0から始まり、レポートが承認されると増える */

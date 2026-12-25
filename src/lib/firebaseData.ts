@@ -40,6 +40,7 @@ import type {
 import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
 import { SAMPLE_JOBS } from '../data/sampleJobs'
 import { requireDb } from './firebase'
+import { currentArea, sortAreas } from './areas'
 import {
   jstDate,
   MAX_BREAKS,
@@ -173,6 +174,7 @@ export function listenOwnCast(
     onData({
       id: uid,
       ...profile,
+      areas: sortAreas(profile.areas),
       realName: person.realName ?? '',
       email: person.email ?? '',
       phone: person.phone ?? '',
@@ -231,6 +233,7 @@ export function listenCasts(
       casts = snap.docs.map((d) => ({
         id: d.id,
         ...(d.data() as PublicProfile),
+        areas: sortAreas((d.data() as PublicProfile).areas),
       }))
       emit()
     },
@@ -270,10 +273,10 @@ export function listenJobs(
     query(collection(db, 'jobs'), orderBy('date', 'asc')),
     (snap) => {
       onData(
-        snap.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<JobPosting, 'id'>),
-        })),
+        snap.docs.map((d) => {
+          const job = d.data() as Omit<JobPosting, 'id'>
+          return { id: d.id, ...job, area: currentArea(job.area) }
+        }),
       )
     },
     (err) => onError?.(err.message),

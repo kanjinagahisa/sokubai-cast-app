@@ -350,6 +350,9 @@
   background: #fff;
   color: var(--wa-ink);
 }
+.wa-mypage .area-chosen {
+  background: var(--wa-navy);
+}
 .wa-mypage .check-chip:has(:checked) {
   border-color: var(--wa-navy);
   background: var(--wa-navy);

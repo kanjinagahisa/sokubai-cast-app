@@ -3,6 +3,7 @@ import type { EquippedLoadout } from '../types/avatar'
 import { createSeedState } from '../data/seed'
 import { defaultLoadout, initialMobageIds } from '../data/mobageCatalog'
 import { jstDate } from './timecards'
+import { currentArea, sortAreas } from './areas'
 import { DEFAULT_SETTINGS, EMPTY_METRICS, sumMetricCounts } from './ranks'
 
 const STORAGE_KEY = 'sokubai-cast-demo-v5'
@@ -81,6 +82,7 @@ function normalizeCast(raw: Partial<CastProfile>, fallback: CastProfile): CastPr
     attendanceCount: Number(raw.attendanceCount) || 0,
     attendanceStreak: Number(raw.attendanceStreak) || 0,
     lastAttendanceDate: raw.lastAttendanceDate ?? null,
+    areas: sortAreas(raw.areas ?? fallback.areas),
     cheeredBy: Array.isArray(raw.cheeredBy) ? raw.cheeredBy : [],
   }
 }
@@ -143,7 +145,10 @@ export function loadState(): AppState {
       reports: (parsed.reports ?? seed.reports)
         .filter((r) => r.id !== 'rep-1')
         .map(normalizeReport),
-      jobs: parsed.jobs?.length ? parsed.jobs : seed.jobs,
+      jobs: (parsed.jobs?.length ? parsed.jobs : seed.jobs).map((job) => ({
+        ...job,
+        area: currentArea(job.area),
+      })),
       applications: parsed.applications?.length
         ? parsed.applications
         : seed.applications,

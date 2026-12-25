@@ -509,7 +509,7 @@ await ok(
 )
 await ok(
   '承認待ちがエリアと働ける日を入れる',
-  upd(W, 'casts/wait', { areas: ['福岡', '関東'], availability: '平日・土曜' }),
+  upd(W, 'casts/wait', { areas: ['関東', '福岡県福岡市'], availability: '平日・土曜' }),
 )
 await no('承認待ちがコインを増やす', upd(W, 'casts/wait', { coins: 9999 }))
 await ok(

@@ -8,15 +8,14 @@ import {
   type HomeTheme,
 } from '../lib/homeTheme'
 import {
-  AREAS,
   joinWorkDays,
-  sortAreas,
   splitWorkDays,
   WORK_DAYS,
 } from '../lib/ranks'
 import { replayTutorial } from '../lib/tutorial'
 import { useAppStore } from '../store/AppStore'
 import type { AppRole } from '../types'
+import { AreaPicker } from './AreaPicker'
 import { CheckChips } from './CheckChips'
 
 const roles: { id: AppRole; label: string }[] = [
@@ -70,7 +69,7 @@ export function ProfileForm({
       avatarName,
       realName,
       phone,
-      areas: sortAreas(areas),
+      areas,
       availability: joinWorkDays(days),
     })
     setSaving(false)
@@ -117,9 +116,8 @@ export function ProfileForm({
           className="field mt-1.5"
         />
       </label>
-      <CheckChips
+      <AreaPicker
         label="活動できるエリア（いくつでも）"
-        options={AREAS}
         value={areas}
         onChange={setAreas}
       />

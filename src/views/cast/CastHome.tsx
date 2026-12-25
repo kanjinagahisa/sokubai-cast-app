@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { CalendarCheck, Gamepad2, Gift, Shirt } from 'lucide-react'
 import { CategoryRadarChart } from '../../components/CategoryRadarChart'
 import { MobageAvatar } from '../../components/MobageAvatar'
+import { AreaPicker } from '../../components/AreaPicker'
 import { CheckChips } from '../../components/CheckChips'
 import { RankBadge } from '../../components/RankBadge'
 import { useToast } from '../../components/WaParts'
@@ -14,7 +15,6 @@ import {
   todayKey,
 } from '../../lib/bonuses'
 import {
-  AREAS,
   areasLabel,
   CATEGORIES,
   getNextOverallRankProgress,
@@ -22,7 +22,6 @@ import {
   joinWorkDays,
   NOT_ENTERED,
   pointsToRank,
-  sortAreas,
   splitWorkDays,
   WORK_DAYS,
 } from '../../lib/ranks'
@@ -81,7 +80,7 @@ export function CastHome() {
   function saveEdit() {
     updatePublicProfile(currentCast.id, {
       speechBubble: bubbleDraft,
-      areas: sortAreas(areas),
+      areas,
       availability: joinWorkDays(days),
     })
     setEditing(false)
@@ -288,10 +287,9 @@ export function CastHome() {
             <dt>活動エリア</dt>
             <dd>
               {editing ? (
-                <CheckChips
+                <AreaPicker
                   label="活動エリア（いくつでも）"
                   hideLabel
-                  options={AREAS}
                   value={areas}
                   onChange={setAreas}
                 />

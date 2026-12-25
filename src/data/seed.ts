@@ -90,7 +90,7 @@ const casts: CastProfile[] = [
       effect: 'fx_petals',
     }),
     speechBubble: '今日も笑顔で声かけがんばる！',
-    areas: ['福岡', '北九州'],
+    areas: ['福岡県福岡市', '福岡県北九州市'],
     categoryScores: {
       '食品・飲料': 92,
       '健康グッズ': 78,
@@ -134,7 +134,7 @@ const casts: CastProfile[] = [
       effect: 'fx_sparkles',
     }),
     speechBubble: '美容ブース得意だよ♪',
-    areas: ['福岡', '関西'],
+    areas: ['大阪府', '福岡県福岡市'],
     categoryScores: {
       '食品・飲料': 70,
       '健康グッズ': 88,
@@ -175,7 +175,7 @@ const casts: CastProfile[] = [
       background: 'bg_neon_lounge',
     }),
     speechBubble: 'ガジェット説明なら任せて！',
-    areas: ['関西', '関東'],
+    areas: ['東京都', '大阪府大阪市'],
     categoryScores: {
       '食品・飲料': 55,
       '健康グッズ': 48,
@@ -213,7 +213,7 @@ const casts: CastProfile[] = [
       head: 'head_usagi',
     }),
     speechBubble: '初単独、緊張する…！',
-    areas: ['福岡'],
+    areas: ['福岡県'],
     categoryScores: {
       '食品・飲料': 74,
       '健康グッズ': 42,
@@ -249,7 +249,7 @@ const casts: CastProfile[] = [
       character: 'cast_f04',
     }),
     speechBubble: 'はじめてのガチャが楽しみ！',
-    areas: ['北九州', '九州その他'],
+    areas: ['山口県下関市', '福岡県北九州市'],
     categoryScores: {
       '食品・飲料': 40,
       '健康グッズ': 52,
@@ -329,7 +329,7 @@ const casts: CastProfile[] = [
       effect: 'fx_stars',
     }),
     speechBubble: 'サービス案内の導線づくり好き',
-    areas: ['福岡', '関東'],
+    areas: ['東京都渋谷区', '福岡県福岡市'],
     categoryScores: {
       '食品・飲料': 66,
       '健康グッズ': 60,
@@ -372,7 +372,7 @@ const casts: CastProfile[] = [
       background: 'bg_gothic_ballroom',
     }),
     speechBubble: 'コスメ体験トーク研究中',
-    areas: ['関西'],
+    areas: ['大阪府大阪市', '京都府'],
     categoryScores: {
       '食品・飲料': 50,
       '健康グッズ': 68,

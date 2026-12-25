@@ -13,7 +13,6 @@ export type ProductCategory =
   | '家電・ガジェット'
   | 'サービス案内'
 
-export type ActivityArea = '福岡' | '北九州' | '関西' | '関東' | '九州その他'
 export type ReportStatus = 'pending' | 'approved' | 'rejected'
 export type AppRole = 'cast' | 'admin' | 'login'
 export type CastTab =
@@ -53,7 +52,8 @@ export interface CastProfile {
   unlockedPartIds: string[]
   equipped: EquippedLayers
   speechBubble: string
-  areas: ActivityArea[]
+  /** 「関東」「福岡県」「福岡県福岡市」など。lib/areas.ts で扱う */
+  areas: string[]
   categoryScores: CategoryScores
   availability: string
   nominationEligible: boolean
@@ -220,7 +220,7 @@ export interface JobPosting {
   id: string
   title: string
   venue: string
-  area: ActivityArea | string
+  area: string
   category: ProductCategory
   date: string
   startTime: string

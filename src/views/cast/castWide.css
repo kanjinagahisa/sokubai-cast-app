@@ -292,7 +292,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .wa-tabs {
+  .wa-tabs:not(.wa-tabs-all) {
     flex-wrap: nowrap;
   }
   .app-shell-cast .wa-tabs :is(.jewel-tab, .jewel-tab-active) {

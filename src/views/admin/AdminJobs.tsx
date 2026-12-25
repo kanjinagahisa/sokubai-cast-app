@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { useAppStore } from '../../store/AppStore'
 import type { JobPosting, ProductCategory } from '../../types'
-import { CATEGORIES, AREAS } from '../../lib/ranks'
+import { AreaSelect } from '../../components/AreaSelect'
+import { CATEGORIES } from '../../lib/ranks'
 import { NumberField } from '../../components/NumberField'
 
 const emptyForm = {
   title: '',
   venue: '',
-  area: '福岡' as string,
+  area: '九州・沖縄' as string,
   category: '食品・飲料' as ProductCategory,
   date: '',
   startTime: '10:00',
@@ -109,20 +110,14 @@ export function AdminJobs() {
             />
           </label>
         ))}
-        <label className="block text-xs font-bold text-slate-600">
+        <div className="block text-xs font-bold text-slate-600">
           エリア
-          <select
+          <AreaSelect
             className="field mt-1"
             value={form.area}
-            onChange={(e) => setForm((f) => ({ ...f, area: e.target.value }))}
-          >
-            {AREAS.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(area) => setForm((f) => ({ ...f, area }))}
+          />
+        </div>
         <label className="block text-xs font-bold text-slate-600">
           カテゴリ
           <select

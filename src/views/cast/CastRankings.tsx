@@ -3,17 +3,24 @@ import { Crown, HeartHandshake } from 'lucide-react'
 import { MobageAvatar } from '../../components/MobageAvatar'
 import { RankBadge } from '../../components/RankBadge'
 import { CategoryBars } from '../../components/CategoryChart'
-import { AREAS, areasLabel, CATEGORIES, pointsToRank } from '../../lib/ranks'
+import {
+  ALL_AREAS,
+  citiesOf,
+  matchesArea,
+  parseArea,
+  REGIONS,
+} from '../../lib/areas'
+import { areasLabel, CATEGORIES, pointsToRank } from '../../lib/ranks'
 import { PageTitle, useToast } from '../../components/WaParts'
 import { useAppStore } from '../../store/AppStore'
-import type { ActivityArea, CastProfile, ProductCategory } from '../../types'
+import type { CastProfile, ProductCategory } from '../../types'
 
 type RankFilter = 'overall' | ProductCategory
 
 export function CastRankings() {
   const { state, cheerCast } = useAppStore()
   const [filter, setFilter] = useState<RankFilter>('overall')
-  const [area, setArea] = useState<ActivityArea | 'すべて'>('すべて')
+  const [area, setArea] = useState(ALL_AREAS)
   const [selected, setSelected] = useState<CastProfile | null>(null)
 
   const ranked = useMemo(() => {
@@ -22,15 +29,16 @@ export function CastRankings() {
         (c.utageStatus === 'active' && !c.isOperator) ||
         c.id === state.currentCastId,
     )
-    if (area !== 'すべて') {
-      list = list.filter((c) => c.areas.includes(area))
-    }
+    list = list.filter((c) => matchesArea(c.areas, area))
     list.sort((a, b) => {
       if (filter === 'overall') return b.points - a.points
       return b.categoryScores[filter] - a.categoryScores[filter]
     })
     return list
   }, [state.casts, state.currentCastId, filter, area])
+
+  const { region, pref, city } = parseArea(area)
+  const prefs = REGIONS.find((r) => r.name === region)?.prefs ?? []
 
   const top3 = ranked.slice(0, 3)
   const rest = ranked.slice(3)
@@ -147,21 +155,63 @@ export function CastRankings() {
           ))}
         </div>
 
-        <div className="wa-tabs flex gap-2 overflow-x-auto pb-1">
-          <FilterChip
-            active={area === 'すべて'}
-            onClick={() => setArea('すべて')}
-            label="全エリア"
-          />
-          {AREAS.map((a) => (
+        <div className="space-y-2" role="group" aria-label="エリアで絞り込む">
+          <div className="wa-tabs wa-tabs-all flex flex-wrap gap-2 pb-1">
             <FilterChip
-              key={a}
-              active={area === a}
-              onClick={() => setArea(a)}
-              label={a}
+              active={area === ALL_AREAS}
+              onClick={() => setArea(ALL_AREAS)}
+              label="全エリア"
             />
-          ))}
+            {REGIONS.map((r) => (
+              <FilterChip
+                key={r.name}
+                active={region === r.name}
+                onClick={() => setArea(r.name)}
+                label={r.name}
+              />
+            ))}
+          </div>
+          {prefs.length > 0 && (
+            <div className="wa-paper space-y-2.5 p-3">
+              {prefs.length > 1 && (
+                <div className="wa-tabs wa-tabs-all flex flex-wrap gap-2">
+                  <FilterChip
+                    active={!pref}
+                    onClick={() => setArea(region)}
+                    label="県すべて"
+                  />
+                  {prefs.map((p) => (
+                    <FilterChip
+                      key={p}
+                      active={pref === p}
+                      onClick={() => setArea(p)}
+                      label={p}
+                    />
+                  ))}
+                </div>
+              )}
+              {pref && (
+                <select
+                  aria-label={`${pref}の市区町村`}
+                  className="field font-bold"
+                  value={city}
+                  onChange={(e) => setArea(pref + e.target.value)}
+                >
+                  <option value="">{pref}の市区町村すべて</option>
+                  {citiesOf(pref).map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
         </div>
+
+        {ranked.length === 0 && (
+          <p className="wa-paper p-4 text-center text-sm font-bold text-[var(--color-cast-muted)]">
+            このエリアで登録している人は、まだいません
+          </p>
+        )}
 
         <ol className="space-y-2">
           {(top3.length < 3 ? ranked : rest).map((cast, index) => {
@@ -195,8 +245,8 @@ export function CastRankings() {
                         <RankBadge rank={rank} size="sm" />
                       </div>
                       <p className="truncate text-xs text-[var(--color-cast-muted)]">
-                        {areasLabel(cast.areas)} ・ {metricOf(cast)} · 応援{' '}
-                        {cast.cheeredBy.length}
+                        {metricOf(cast)} · 応援 {cast.cheeredBy.length} ・{' '}
+                        {areasLabel(cast.areas)}
                       </p>
                     </div>
                   </button>
@@ -319,7 +369,7 @@ function PodiumCard({
             className="!rounded-[14px] !shadow-md"
           />
         </div>
-        <div className="absolute -bottom-1 left-1/2 -translate-x-1/2">
+        <div className="absolute -bottom-1 left-1/2 z-10 -translate-x-1/2">
           <RankBadge rank={rank} size="sm" />
         </div>
       </div>

@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Eye, EyeOff, Star, MapPin, Sparkles } from 'lucide-react'
+import { AreaSelect } from '../../components/AreaSelect'
 import { MobageAvatar } from '../../components/MobageAvatar'
 import { RankBadge, RankPill } from '../../components/RankBadge'
 import {
   CategoryBars,
   CategoryChart,
 } from '../../components/CategoryChart'
+import { ALL_AREAS, matchesArea } from '../../lib/areas'
 import {
-  AREAS,
   CATEGORIES,
   approvedPoints,
   areasLabel,
@@ -25,7 +26,6 @@ import {
 import { useAppStore } from '../../store/AppStore'
 import { AdminMembers } from './AdminMembers'
 import type {
-  ActivityArea,
   CastProfile,
   OverallRank,
   PerformanceReport,
@@ -42,7 +42,7 @@ export function AdminDirectory() {
   const [message, setMessage] = useState('')
   const [staffFilter, setStaffFilter] = useState<StaffType | 'すべて'>('すべて')
   const [rankFilter, setRankFilter] = useState<OverallRank | 'すべて'>('すべて')
-  const [areaFilter, setAreaFilter] = useState<ActivityArea | 'すべて'>('すべて')
+  const [areaFilter, setAreaFilter] = useState(ALL_AREAS)
   const [categoryFilter, setCategoryFilter] = useState<
     ProductCategory | 'すべて'
   >('すべて')
@@ -54,7 +54,7 @@ export function AdminDirectory() {
         if (cast.utageStatus !== 'active' || cast.isOperator) return false
         const rank = pointsToRank(cast.points, state.settings.rankThresholds)
         if (rankFilter !== 'すべて' && rank !== rankFilter) return false
-        if (areaFilter !== 'すべて' && !cast.areas.includes(areaFilter))
+        if (!matchesArea(cast.areas, areaFilter))
           return false
         if (
           categoryFilter !== 'すべて' &&
@@ -219,8 +219,8 @@ function TalentDeck({
   onExit: () => void
   rankFilter: OverallRank | 'すべて'
   setRankFilter: (v: OverallRank | 'すべて') => void
-  areaFilter: ActivityArea | 'すべて'
-  setAreaFilter: (v: ActivityArea | 'すべて') => void
+  areaFilter: string
+  setAreaFilter: (v: string) => void
   categoryFilter: ProductCategory | 'すべて'
   setCategoryFilter: (v: ProductCategory | 'すべて') => void
 }) {
@@ -621,8 +621,8 @@ function FilterRow({
 }: {
   rankFilter: OverallRank | 'すべて'
   setRankFilter: (v: OverallRank | 'すべて') => void
-  areaFilter: ActivityArea | 'すべて'
-  setAreaFilter: (v: ActivityArea | 'すべて') => void
+  areaFilter: string
+  setAreaFilter: (v: string) => void
   categoryFilter: ProductCategory | 'すべて'
   setCategoryFilter: (v: ProductCategory | 'すべて') => void
   biz?: boolean
@@ -636,13 +636,21 @@ function FilterRow({
         onChange={(v) => setRankFilter(v as OverallRank | 'すべて')}
         biz={biz}
       />
-      <SelectChip
-        label="エリア"
-        value={areaFilter}
-        options={['すべて', ...AREAS]}
-        onChange={(v) => setAreaFilter(v as ActivityArea | 'すべて')}
-        biz={biz}
-      />
+      <div
+        className={`inline-flex flex-wrap items-center gap-x-2 rounded-full bg-white px-3 py-1.5 text-xs shadow-card ${
+          biz ? 'text-[var(--color-biz-text)]' : ''
+        }`}
+      >
+        <span className="font-semibold text-[var(--color-biz-muted)]">
+          エリア
+        </span>
+        <AreaSelect
+          value={areaFilter}
+          onChange={setAreaFilter}
+          allowAll
+          className="bg-transparent font-bold outline-none"
+        />
+      </div>
       <SelectChip
         label="カテゴリ強み"
         value={categoryFilter}
