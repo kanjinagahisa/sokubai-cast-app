@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { UserCheck } from 'lucide-react'
 import { useAppStore } from '../../store/AppStore'
-import type { CastProfile } from '../../types'
+import type { CastProfile, StaffType } from '../../types'
 
 /** 登録の承認待ちと、停止中の人の一覧 */
 export function AdminMembers() {
@@ -12,8 +12,12 @@ export function AdminMembers() {
   )
   const paused = state.casts.filter((c) => c.utageStatus === 'paused')
 
-  function change(cast: CastProfile, status: CastProfile['utageStatus']) {
-    void setCastStatus(cast.id, status).then((r) =>
+  function change(
+    cast: CastProfile,
+    status: CastProfile['utageStatus'],
+    staffType?: StaffType,
+  ) {
+    void setCastStatus(cast.id, status, staffType).then((r) =>
       setMessage(r.ok ? `${cast.avatarName}さんの${r.message}` : r.message),
     )
   }
@@ -35,17 +39,24 @@ export function AdminMembers() {
             登録の承認待ち（{waiting.length}人）
           </h2>
           <p className="mt-1 text-xs text-[var(--color-biz-muted)]">
-            本名と電話番号を確認してから承認してください。承認するまで、案件や掲示板は見られません。
+            本名と電話番号を確認し、所属を選んで承認してください。所属で報酬の決まり方が変わります（あとから変えられます）。承認するまで、案件や掲示板は見られません。
           </p>
           <ul className="mt-3 space-y-2">
             {waiting.map((cast) => (
               <Row key={cast.id} cast={cast}>
                 <button
                   type="button"
-                  onClick={() => change(cast, 'active')}
+                  onClick={() => change(cast, 'active', 'direct')}
                   className="rounded-[14px] bg-[var(--color-biz-success)] px-4 py-2 text-sm font-bold text-white"
                 >
-                  利用を承認
+                  自社雇用で承認
+                </button>
+                <button
+                  type="button"
+                  onClick={() => change(cast, 'active', 'alliance')}
+                  className="rounded-[14px] bg-[var(--color-biz-primary)] px-4 py-2 text-sm font-bold text-white"
+                >
+                  アライアンスで承認
                 </button>
                 <button
                   type="button"
@@ -103,7 +114,7 @@ function Row({
           {cast.phone || '電話は未入力'} ・ {cast.email}
         </p>
       </div>
-      <div className="flex shrink-0 gap-2">{children}</div>
+      <div className="flex shrink-0 flex-wrap gap-2">{children}</div>
     </li>
   )
 }

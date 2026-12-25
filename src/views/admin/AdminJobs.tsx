@@ -13,7 +13,7 @@ const emptyForm = {
   startTime: '10:00',
   endTime: '17:00',
   headcount: 2,
-  wageHint: '日当 B 目安',
+  wageHint: '',
   description: '',
   status: 'open' as JobPosting['status'],
 }
@@ -96,7 +96,7 @@ export function AdminJobs() {
             ['title', 'タイトル'],
             ['venue', '会場'],
             ['date', '日付 (YYYY-MM-DD)'],
-            ['wageHint', '日当ヒント'],
+            ['wageHint', '報酬メモ（スタッフの画面には出ません）'],
           ] as const
         ).map(([key, label]) => (
           <label key={key} className="block text-xs font-bold text-slate-600">

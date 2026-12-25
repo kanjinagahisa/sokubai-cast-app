@@ -28,6 +28,7 @@ import type {
   JobApplication,
   JobPosting,
   PerformanceReport,
+  StaffType,
   ProductCategory,
   ProductivityMetrics,
 } from '../types'
@@ -71,7 +72,7 @@ import {
   rejectReportDoc,
   removeReport,
   saveAdmins,
-  saveCastStatus,
+  saveCastAdminPatch,
   saveCheer,
   saveComment,
   saveJob,
@@ -84,6 +85,7 @@ import {
   seedJobsIfEmpty,
   sendChatMessage,
   updateApplicationStatus,
+  type CastAdminPatch,
 } from '../lib/firebaseData'
 import {
   calculateDailyProductivityPoints,
@@ -91,6 +93,7 @@ import {
   dailyPointsToWageRank,
   findFraudAlerts,
   isAdminEmailAllowed,
+  STAFF_TYPE_LABELS,
   sumMetricCounts,
 } from '../lib/ranks'
 import { loadState, resetState, saveState } from '../lib/storage'
@@ -150,6 +153,13 @@ interface AppStoreValue {
   setCastStatus: (
     castId: string,
     status: CastProfile['utageStatus'],
+    /** 承認と同時に決めるとき */
+    staffType?: StaffType,
+  ) => Promise<{ ok: boolean; message: string }>
+  /** アライアンスか自社雇用か */
+  setStaffType: (
+    castId: string,
+    staffType: StaffType,
   ) => Promise<{ ok: boolean; message: string }>
   updateSettings: (patch: Partial<AppSettings>) => void
   setAdminUsers: (
@@ -921,31 +931,47 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     [live],
   )
 
-  const setCastStatus = useCallback(
-    async (castId: string, utageStatus: CastProfile['utageStatus']) => {
+  const patchCast = useCallback(
+    async (castId: string, patch: CastAdminPatch, message: string) => {
       if (live) {
         try {
-          await saveCastStatus(castId, utageStatus)
+          await saveCastAdminPatch(castId, patch)
         } catch (err) {
           return { ok: false, message: saveErrorMessage(err) }
         }
       } else {
         setState((s) => ({
           ...s,
-          casts: s.casts.map((c) =>
-            c.id === castId ? { ...c, utageStatus } : c,
-          ),
+          casts: s.casts.map((c) => (c.id === castId ? { ...c, ...patch } : c)),
         }))
       }
-      return {
-        ok: true,
-        message:
-          utageStatus === 'active'
-            ? '利用を承認しました'
-            : '利用を停止しました',
-      }
+      return { ok: true, message }
     },
     [live],
+  )
+
+  const setCastStatus = useCallback(
+    (
+      castId: string,
+      utageStatus: CastProfile['utageStatus'],
+      staffType?: StaffType,
+    ) =>
+      patchCast(
+        castId,
+        { utageStatus, ...(staffType && { staffType }) },
+        utageStatus === 'active' ? '利用を承認しました' : '利用を停止しました',
+      ),
+    [patchCast],
+  )
+
+  const setStaffType = useCallback(
+    (castId: string, staffType: StaffType) =>
+      patchCast(
+        castId,
+        { staffType },
+        `所属を${STAFF_TYPE_LABELS[staffType]}にしました`,
+      ),
+    [patchCast],
   )
 
   const createPost = useCallback(
@@ -1342,6 +1368,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     createPost,
     addComment,
     toggleReaction,
+    setStaffType,
     updateSettings,
     setAdminUsers,
     updateProfile,

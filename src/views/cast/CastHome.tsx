@@ -15,10 +15,9 @@ import {
   CATEGORIES,
   getNextOverallRankProgress,
   pointsToRank,
-  wageRankThresholdLabel,
 } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
-import type { DailyWageRank } from '../../types'
+import { PaySection } from './PaySection'
 
 /** マイページ */
 export function CastHome() {
@@ -208,29 +207,7 @@ export function CastHome() {
         </div>
       </section>
 
-      <section className="wa-paper">
-        <div className="wa-bar">
-          <h2>日当の目安</h2>
-        </div>
-        <div className="wa-wages p-3">
-          {(['C', 'B', 'A', 'S'] as DailyWageRank[]).map((r) => (
-            <div
-              key={r}
-              className={
-                currentCast.dailyWageHintRank === r ? 'is-current' : undefined
-              }
-            >
-              <b>{r}</b>
-              <span className="font-numeric">
-                ¥{state.settings.dailyWageLadder[r].toLocaleString()}
-              </span>
-              <span className="!text-[10px] text-[var(--wa-sub)]">
-                {wageRankThresholdLabel(r, state.settings.dailyWagePointThresholds)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+      <PaySection />
 
       <section className="wa-paper">
         <div className="wa-bar">

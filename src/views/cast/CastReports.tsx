@@ -55,6 +55,7 @@ export function CastReports() {
     () => calculateDailyProductivityPoints(metrics, weights),
     [metrics, weights],
   )
+  const direct = currentCast.staffType === 'direct'
   const wageRank = dailyPointsToWageRank(
     estimated,
     state.settings.dailyWagePointThresholds,
@@ -85,7 +86,7 @@ export function CastReports() {
     }
     showToast(
       result.ok
-        ? `${result.message}（試算 ${formatPoints(estimated)} pt / 日当ランク見込 ${wageRank}）。運営の承認をお待ちください。`
+        ? `${result.message}（試算 ${formatPoints(estimated)} pt${direct ? '' : ` / 1日の評価 ${wageRank}`}）。運営の承認をお待ちください。`
         : result.message,
     )
   }
@@ -179,16 +180,22 @@ export function CastReports() {
             </span>
           </p>
           <p className="mt-1 text-xs text-[var(--color-cast-text)]">
-            日当ランク見込:{' '}
-            <span className="font-bold text-[var(--color-cast-secondary)]">
-              {wageRank}
-            </span>
-            （
-            {wageRankThresholdLabel(
-              wageRank,
-              state.settings.dailyWagePointThresholds,
+            {direct ? (
+              '承認されると、時給を決める実績に入ります'
+            ) : (
+              <>
+                1日の評価の見込み:{' '}
+                <span className="font-bold text-[var(--color-cast-secondary)]">
+                  {wageRank}
+                </span>
+                （
+                {wageRankThresholdLabel(
+                  wageRank,
+                  state.settings.dailyWagePointThresholds,
+                )}
+                ）
+              </>
             )}
-            ／ ¥{state.settings.dailyWageLadder[wageRank].toLocaleString()}）
           </p>
         </div>
 
@@ -237,8 +244,8 @@ export function CastReports() {
                     {report.pointsAwarded > 0
                       ? ` ・ 確定 +${formatPoints(report.pointsAwarded)} pt`
                       : ''}
-                    {report.dailyWageRank
-                      ? ` ・ 日当 ${report.dailyWageRank}`
+                    {report.dailyWageRank && !direct
+                      ? ` ・ 評価 ${report.dailyWageRank}`
                       : ''}
                   </p>
                 </div>

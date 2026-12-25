@@ -102,16 +102,24 @@ export function AdminApproval() {
                     ? ` ・ 確定 +${formatPoints(report.pointsAwarded)} pt`
                     : ''}
                   {(() => {
+                    const staffType = state.casts.find(
+                      (c) => c.id === report.castId,
+                    )?.staffType
+                    if (staffType === 'direct')
+                      return ' ・ 自社雇用（時給の実績に入ります）'
                     const rank =
                       report.dailyWageRank ??
                       dailyPointsToWageRank(
                         report.estimatedDailyPoints,
                         state.settings.dailyWagePointThresholds,
                       )
-                    return ` ・ 日当見込 ${rank}（${wageRankThresholdLabel(
+                    const label = `${rank}（${wageRankThresholdLabel(
                       rank,
                       state.settings.dailyWagePointThresholds,
                     )}）`
+                    return staffType === 'alliance'
+                      ? ` ・ 会社に払う見込み ${label} ¥${state.settings.dailyWageLadder[rank].toLocaleString()}`
+                      : ` ・ 1日の評価 ${label} ・ 所属が未設定`
                   })()}
                 </p>
                 {report.notes && (

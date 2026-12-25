@@ -3,6 +3,9 @@ import type { EquippedLayers } from './avatar'
 export type OverallRank = 'S' | 'A' | 'B' | 'C' | 'D' | 'E'
 export type DailyWageRank = 'S' | 'A' | 'B' | 'C'
 
+/** alliance: 提携先の会社のスタッフ（1日いくらで会社に払う）／direct: 自社雇用（時給＋交通費） */
+export type StaffType = 'alliance' | 'direct'
+
 export type ProductCategory =
   | '食品・飲料'
   | '健康グッズ'
@@ -49,6 +52,8 @@ export interface CastProfile {
   /** 利用できるのは active（運営が承認済み）だけ。paused は停止中、それ以外は承認待ち */
   utageStatus: 'registered' | 'onboarding' | 'active' | 'paused'
   dailyWageHintRank: DailyWageRank
+  /** 運営が決める。まだ決めていない人にはない */
+  staffType?: StaffType
   loginDayIndex: number
   loginStreak: number
   lastLoginClaimDate: string | null
@@ -135,6 +140,12 @@ export interface DailyWageLadder {
   S: number
 }
 
+/** 自社雇用の時給の1段。minPoints は、承認された実績の合計がいくつから上がるか */
+export interface HourlyStep {
+  yen: number
+  minPoints: number
+}
+
 export interface DailyWagePointThresholds {
   S: number
   A: number
@@ -162,7 +173,10 @@ export interface AppSettings {
   rankThresholds: RankThresholds
   minRankForNormalAssignment: OverallRank
   nominationFeeYen: number
+  /** アライアンスの会社に払う1日の金額。スタッフの画面には出さない */
   dailyWageLadder: DailyWageLadder
+  /** 自社雇用の時給。低い順 */
+  hourlySteps: HourlyStep[]
   dailyWagePointThresholds: DailyWagePointThresholds
   productivityWeights: ProductivityPointWeights
   utageInviteLink: string

@@ -3,10 +3,13 @@ import type {
   CastProfile,
   DailyWageRank,
   FraudAlert,
+  HourlyStep,
   OverallRank,
+  PerformanceReport,
   ProductivityMetrics,
   ProductivityPointWeights,
   RankThresholds,
+  StaffType,
 } from '../types'
 
 export const RANK_ORDER: OverallRank[] = ['S', 'A', 'B', 'C', 'D', 'E']
@@ -64,6 +67,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   // 日当額・しきい値は確定ベース
   dailyWageLadder: { C: 15000, B: 20000, A: 25000, S: 30000 },
   dailyWagePointThresholds: { S: 80, A: 50, B: 25 },
+  // 1,500円スタートは確定。2段目からの金額と、上がる条件は仮
+  hourlySteps: [
+    { yen: 1500, minPoints: 0 },
+    { yen: 1700, minPoints: 300 },
+    { yen: 2000, minPoints: 1000 },
+    { yen: 2500, minPoints: 2500 },
+  ],
   productivityWeights: { ...DEFAULT_PRODUCTIVITY_WEIGHTS },
   utageInviteLink: 'https://utage.example.com/sokubai-cast/invite',
   utageInviteCode: 'SOKUBAI-CAST-2026',
@@ -167,6 +177,32 @@ export function wageRankThresholdLabel(
     case 'C':
       return `${thresholds.B}pt未満`
   }
+}
+
+export const STAFF_TYPE_LABELS: Record<StaffType, string> = {
+  alliance: 'アライアンス',
+  direct: '自社雇用',
+}
+
+/** 時給に使う実績。運営が承認したレポートの分だけを足す
+ *  （cast.points は、毎日もらえる出勤ボーナスで増え、ショップで使うと減るので使わない） */
+export function approvedPoints(
+  reports: PerformanceReport[],
+  castId: string,
+): number {
+  return roundPoints(
+    reports
+      .filter((r) => r.castId === castId && r.status === 'approved')
+      .reduce((sum, r) => sum + r.pointsAwarded, 0),
+  )
+}
+
+/** 今の時給が何段目か（0から） */
+export function hourlyStepIndex(points: number, steps: HourlyStep[]): number {
+  return Math.max(
+    0,
+    steps.findLastIndex((step) => points >= step.minPoints),
+  )
 }
 
 export function pointsToRank(

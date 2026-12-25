@@ -1,12 +1,21 @@
 import { useState } from 'react'
 import { Briefcase, MapPin } from 'lucide-react'
 import { PageTitle } from '../../components/WaParts'
+import { approvedPoints, hourlyStepIndex } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
 
 export function CastJobs() {
-  const { state, applyToJob } = useAppStore()
+  const { state, currentCast, applyToJob } = useAppStore()
   const [notes, setNotes] = useState<Record<string, string>>({})
   const [flash, setFlash] = useState<string | null>(null)
+
+  const { hourlySteps } = state.settings
+  // 金額を出すのは自社雇用の人だけ（アライアンスの報酬は、所属の会社が決める）
+  const hourlyYen =
+    currentCast.staffType === 'direct' &&
+    hourlySteps[
+      hourlyStepIndex(approvedPoints(state.reports, currentCast.id), hourlySteps)
+    ].yen
 
   const openJobs = state.jobs.filter((j) => j.status === 'open')
 
@@ -50,7 +59,9 @@ export function CastJobs() {
                     {job.venue} · {job.area}
                   </p>
                   <p className="mt-1 text-xs font-bold text-[#9a2119]">
-                    {job.date} {job.startTime}–{job.endTime} · {job.wageHint}
+                    {job.date} {job.startTime}–{job.endTime}
+                    {hourlyYen &&
+                      ` · 時給${hourlyYen.toLocaleString()}円＋交通費`}
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
                     {job.description}

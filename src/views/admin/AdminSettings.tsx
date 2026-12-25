@@ -11,6 +11,7 @@ import type {
   AdminStaffRole,
   AdminUser,
   DailyWageRank,
+  HourlyStep,
   OverallRank,
   ProductivityMetrics,
 } from '../../types'
@@ -155,11 +156,11 @@ export function AdminSettings() {
 
       <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
         <h2 className="font-display flex flex-wrap items-center text-base font-bold text-slate-900">
-          日当ランク（しきい値・日当額）
+          アライアンス：会社に払う1日の金額
           <ConfirmedBadge />
         </h2>
         <p className="mt-1 text-xs text-slate-500">
-          S: 80pt以上 / A: 50〜79 / B: 25〜49 / C: 25pt未満（C日当15,000円確定）
+          スタッフ1人・1日あたり、提携先の会社に払う金額です。その日のポイントで決まります。スタッフの画面に金額は出ません。
         </p>
         <div className="mt-3 space-y-3">
           {(['S', 'A', 'B', 'C'] as DailyWageRank[]).map((rank) => (
@@ -204,7 +205,7 @@ export function AdminSettings() {
               )}
               <label className="block">
                 <span className="text-[11px] font-semibold text-slate-600">
-                  日当（円）
+                  1日の金額（円）
                 </span>
                 <NumberField
                   min={0}
@@ -223,6 +224,66 @@ export function AdminSettings() {
               </label>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-100">
+        <h2 className="font-display flex flex-wrap items-center text-base font-bold text-slate-900">
+          自社雇用：時給の段階
+          <ProvisionalBadge />
+        </h2>
+        <p className="mt-1 text-xs text-slate-500">
+          時給のほかに交通費を払います。承認したレポートのポイントの合計で上がり、下がることはありません（出勤ボーナスは数えません）。
+        </p>
+        <div className="mt-3 space-y-3">
+          {s.hourlySteps.map((step, i) => {
+            const save = (patch: Partial<HourlyStep>) =>
+              updateSettings({
+                hourlySteps: s.hourlySteps.map((old, j) =>
+                  j === i ? { ...old, ...patch } : old,
+                ),
+              })
+            return (
+              <div
+                key={i}
+                className="grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-[80px_1fr_1fr] sm:items-end"
+              >
+                <p className="text-sm font-extrabold text-slate-900">
+                  {i + 1}段目
+                </p>
+                {i === 0 ? (
+                  <p className="text-[11px] text-slate-500">
+                    スタートの時給（はじめから）
+                  </p>
+                ) : (
+                  <label className="block">
+                    <span className="text-[11px] font-semibold text-slate-600">
+                      実績の合計（pt以上）
+                    </span>
+                    <NumberField
+                      min={0}
+                      step={50}
+                      value={step.minPoints}
+                      onChange={(minPoints) => save({ minPoints })}
+                      className="field mt-1"
+                    />
+                  </label>
+                )}
+                <label className="block">
+                  <span className="text-[11px] font-semibold text-slate-600">
+                    時給（円）
+                  </span>
+                  <NumberField
+                    min={0}
+                    step={50}
+                    value={step.yen}
+                    onChange={(yen) => save({ yen })}
+                    className="field mt-1"
+                  />
+                </label>
+              </div>
+            )
+          })}
         </div>
       </section>
 

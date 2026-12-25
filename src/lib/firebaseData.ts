@@ -163,12 +163,16 @@ export function listenOwnCast(
   return () => unsubs.forEach((u) => u())
 }
 
-/** 運営がキャストの利用を承認・停止する */
-export async function saveCastStatus(
+/** 運営が決める項目（利用の承認・停止と、アライアンスか自社雇用か） */
+export type CastAdminPatch = Partial<
+  Pick<CastProfile, 'utageStatus' | 'staffType'>
+>
+
+export async function saveCastAdminPatch(
   id: string,
-  utageStatus: CastProfile['utageStatus'],
+  patch: CastAdminPatch,
 ): Promise<void> {
-  await updateDoc(doc(requireDb(), 'casts', id), { utageStatus })
+  await updateDoc(doc(requireDb(), 'casts', id), patch)
 }
 
 /** 公開プロフィールと、読める範囲の本名・電話・メールを合わせて渡す */

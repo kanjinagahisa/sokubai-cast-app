@@ -9,10 +9,13 @@ import {
 import {
   AREAS,
   CATEGORIES,
+  approvedPoints,
   EXHIBITOR_FEE,
+  hourlyStepIndex,
   isRestrictedForNormalAssignment,
   pointsToRank,
   RANK_ORDER,
+  STAFF_TYPE_LABELS,
   stageLabel,
   stageTierFromRank,
 } from '../../lib/ranks'
@@ -22,12 +25,19 @@ import type {
   ActivityArea,
   CastProfile,
   OverallRank,
+  PerformanceReport,
   ProductCategory,
   RankThresholds,
+  StaffType,
 } from '../../types'
 
+const STAFF_TYPES: StaffType[] = ['direct', 'alliance']
+
 export function AdminDirectory() {
-  const { state, setClientPresentationMode, setCastStatus } = useAppStore()
+  const { state, setClientPresentationMode, setCastStatus, setStaffType } =
+    useAppStore()
+  const [message, setMessage] = useState('')
+  const [staffFilter, setStaffFilter] = useState<StaffType | 'すべて'>('すべて')
   const [rankFilter, setRankFilter] = useState<OverallRank | 'すべて'>('すべて')
   const [areaFilter, setAreaFilter] = useState<ActivityArea | 'すべて'>('すべて')
   const [categoryFilter, setCategoryFilter] = useState<
@@ -66,6 +76,11 @@ export function AdminDirectory() {
     categoryFilter,
   ])
 
+  const activeCasts = state.casts.filter((c) => c.utageStatus === 'active')
+  // 所属は社内の情報なので、商談プレゼンモードには使わない
+  const shownCasts = casts.filter(
+    (c) => staffFilter === 'すべて' || c.staffType === staffFilter,
+  )
   const clientMode = state.clientPresentationMode
   const selected =
     casts.find((c) => c.id === selectedId) ?? casts[0] ?? null
@@ -115,6 +130,39 @@ export function AdminDirectory() {
 
       <AdminMembers />
 
+      {message && (
+        <p
+          role="status"
+          className="rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700"
+        >
+          {message}
+        </p>
+      )}
+
+      <div className="flex flex-wrap gap-2" role="group" aria-label="所属で絞り込み">
+        {(['すべて', ...STAFF_TYPES] as const).map((type) => (
+          <button
+            key={type}
+            type="button"
+            aria-pressed={staffFilter === type}
+            onClick={() => setStaffFilter(type)}
+            className={`rounded-full px-3 py-1.5 text-xs font-extrabold ${
+              staffFilter === type
+                ? 'bg-[var(--color-biz-primary)] text-white'
+                : 'bg-white text-[var(--color-biz-muted)] shadow-card'
+            }`}
+          >
+            {type === 'すべて' ? '全員' : STAFF_TYPE_LABELS[type]}（
+            {
+              activeCasts.filter(
+                (c) => type === 'すべて' || c.staffType === type,
+              ).length
+            }
+            人）
+          </button>
+        ))}
+      </div>
+
       <FilterRow
         rankFilter={rankFilter}
         setRankFilter={setRankFilter}
@@ -125,11 +173,17 @@ export function AdminDirectory() {
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {casts.map((cast) => (
+        {shownCasts.map((cast) => (
           <InternalCard
             key={cast.id}
             cast={cast}
             settings={state.settings}
+            reports={state.reports}
+            onStaffType={(type) =>
+              void setStaffType(cast.id, type).then((r) =>
+                setMessage(r.ok ? `${cast.avatarName}さんの${r.message}` : r.message),
+              )
+            }
             onPause={() => void setCastStatus(cast.id, 'paused')}
           />
         ))}
@@ -423,7 +477,7 @@ function TalentDeck({
               </div>
             )}
             <p className="mt-4 text-[11px] leading-relaxed text-[var(--color-biz-muted)]">
-              本名・連絡先・内部日当コストは提示しません。出展料は確定料金（¥55,000/日・¥110,000/2日・税別）です。
+              本名・連絡先・内部の報酬は提示しません。出展料は確定料金（¥55,000/日・¥110,000/2日・税別）です。
             </p>
           </aside>
         )}
@@ -435,18 +489,26 @@ function TalentDeck({
 function InternalCard({
   cast,
   settings,
+  reports,
+  onStaffType,
   onPause,
 }: {
   cast: CastProfile
+  reports: PerformanceReport[]
+  onStaffType: (staffType: StaffType) => void
   onPause: () => void
   settings: ReturnType<typeof useAppStore>['state']['settings']
 }) {
   const rank = pointsToRank(cast.points, settings.rankThresholds)
   const restricted = isRestrictedForNormalAssignment(cast, settings)
-  const wage =
-    settings.dailyWageLadder[
-      cast.dailyWageHintRank as keyof typeof settings.dailyWageLadder
-    ]
+  const pay =
+    cast.staffType === 'direct'
+      ? `時給 ¥${settings.hourlySteps[
+          hourlyStepIndex(approvedPoints(reports, cast.id), settings.hourlySteps)
+        ].yen.toLocaleString()}＋交通費`
+      : cast.staffType === 'alliance'
+        ? `会社に払う額 ${cast.dailyWageHintRank}: ¥${settings.dailyWageLadder[cast.dailyWageHintRank].toLocaleString()}/日`
+        : null
 
   return (
     <article className="overflow-hidden rounded-[24px] bg-white shadow-card">
@@ -470,6 +532,25 @@ function InternalCard({
         </div>
       </div>
       <div className="space-y-3 p-4">
+        <label className="flex items-center gap-2 text-xs font-semibold">
+          所属
+          <select
+            value={cast.staffType ?? ''}
+            onChange={(e) => onStaffType(e.target.value as StaffType)}
+            className={`field flex-1 ${cast.staffType ? '' : 'ring-2 ring-amber-400'}`}
+          >
+            {!cast.staffType && (
+              <option value="" disabled>
+                未設定（選んでください）
+              </option>
+            )}
+            {STAFF_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {STAFF_TYPE_LABELS[type]}
+              </option>
+            ))}
+          </select>
+        </label>
         <CategoryBars scores={cast.categoryScores} tone="biz" emphasizeTop />
         <div className="flex flex-wrap gap-2 text-[11px]">
           <span className="rounded-full bg-[var(--color-biz-bg)] px-2.5 py-1 font-semibold">
@@ -486,9 +567,11 @@ function InternalCard({
               下限ランク制限: 通常案件アサイン不可
             </span>
           )}
-          <span className="rounded-full bg-[var(--color-biz-bg)] px-2.5 py-1 font-semibold text-[var(--color-biz-muted)]">
-            日当ヒント ¥{wage.toLocaleString()}（内部）
-          </span>
+          {pay && (
+            <span className="rounded-full bg-[var(--color-biz-bg)] px-2.5 py-1 font-semibold text-[var(--color-biz-muted)]">
+              {pay}
+            </span>
+          )}
           <span className="rounded-full bg-[var(--color-biz-bg)] px-2.5 py-1 font-medium text-[var(--color-biz-muted)]">
             {cast.email}
           </span>

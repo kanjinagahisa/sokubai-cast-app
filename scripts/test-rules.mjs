@@ -504,6 +504,8 @@ await no(
   'キャストが他人を承認する',
   upd(M, 'casts/wait', { utageStatus: 'active' }),
 )
+await no('キャストが自分の所属を変える', upd(M, 'casts/me', { staffType: 'direct' }))
+await ok('運営が所属を決める', upd(R, 'casts/me', { staffType: 'alliance' }))
 
 // 写真
 const jpg = new Uint8Array([1, 2, 3])
