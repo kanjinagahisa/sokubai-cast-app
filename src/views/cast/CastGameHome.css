@@ -224,6 +224,69 @@
   width: calc(116 * var(--u));
 }
 
+/* キャラのふきだし。押しても、下のキャラやボタンに届くようにする */
+.gh-talk {
+  position: absolute;
+  left: calc(96 * var(--u));
+  bottom: calc(142 * var(--u));
+  width: calc(520 * var(--u));
+  z-index: 3;
+  pointer-events: none;
+}
+.gh-talk p {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 1.05em 1.1em 0.75em;
+  border: 2px solid #c99a45;
+  border-radius: 14px;
+  background: #fbf4e2;
+  color: #2a1a10;
+  font-weight: 700;
+  font-size: max(13px, calc(21 * var(--u)));
+  line-height: 1.55;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.4);
+  animation: gh-talk-in 0.22s ease-out;
+}
+/* しっぽ（キャラのほうを向く） */
+.gh-talk p::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -10px;
+  width: 16px;
+  height: 16px;
+  border: solid #c99a45;
+  border-width: 2px 0 0 2px;
+  background: #fbf4e2;
+  transform: rotate(45deg);
+}
+.gh-talk b {
+  position: absolute;
+  left: 14px;
+  top: -0.95em;
+  padding: 0.1em 0.9em;
+  border: 1px solid #f0d48c;
+  border-radius: 99px;
+  background: #9a2119;
+  color: #fff;
+  font-size: 0.86em;
+}
+@keyframes gh-talk-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gh-talk p {
+    animation: none;
+  }
+}
+
 /* 背景の動き（sceneEngine.ts が描く） */
 .gh-canvas {
   position: absolute;
@@ -260,7 +323,8 @@
   .gh-gear {
     translate: calc(var(--x) - env(safe-area-inset-right));
   }
-  .gh-chara {
+  .gh-chara,
+  .gh-talk {
     translate: calc(var(--x) * 0.4);
   }
   .gh-main,
@@ -351,6 +415,23 @@
     width: auto;
     height: calc(118% + 80 * var(--p));
     transform: translateX(-54%);
+  }
+  /* 高さ0の箱をキャラとボタンの間に置き、ふきだしを上に伸ばす */
+  .gh-talk {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    flex: none;
+    width: calc(336 * var(--p));
+    height: 0;
+  }
+  .gh-talk p {
+    position: absolute;
+    left: 50%;
+    bottom: calc(8 * var(--p));
+    width: max-content;
+    translate: -50%;
+    font-size: calc(14.5 * var(--p));
   }
   .gh-main,
   .gh-nav {

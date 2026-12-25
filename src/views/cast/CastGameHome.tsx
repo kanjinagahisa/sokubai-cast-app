@@ -12,7 +12,7 @@ import { useNow } from '../../lib/useNow'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab, OverallRank } from '../../types'
 import { CAST_NAV, homeAsset, type CommunityPane } from './castNav'
-import { HomeScene } from './HomeScene'
+import { TalkingChara } from './TalkingChara'
 import './CastGameHome.css'
 
 const RANK_STARS: Record<OverallRank, number> = {
@@ -45,20 +45,12 @@ export function CastGameHome({
       <h1 className="sr-only">ソクバイ！キャスト ホーム</h1>
       <img className="gh-backdrop" src={homeAsset(`season/bg_${theme}`)} alt="" />
       <div className="gh-stage">
-        <HomeScene theme={theme}>
-          <button
-            type="button"
-            className="gh-chara"
-            onClick={() => onOpen('dressup')}
-            aria-label="きせかえを開く"
-          >
-            <CharaFigure
-              character={equipped.character}
-              head={equipped.head}
-              face={equipped.face}
-            />
-          </button>
-        </HomeScene>
+        <TalkingChara
+          theme={theme}
+          equipped={equipped}
+          name={currentCast.avatarName}
+          work={card ? timeCardStatus(card, now) : 'none'}
+        />
 
         <button
           type="button"
