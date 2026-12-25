@@ -1,14 +1,15 @@
 import { useSyncExternalStore } from 'react'
 
-/** 案内を大きく作りかえて、全員にもう一度見せたいときは番号を上げる */
-const KEY = 'sokubai-cast-tutorial-v1'
+/** 「今後表示しない」の保存先。案内を大きく作りかえて、全員にもう一度見せたいときは番号を上げる */
+const KEY = 'sokubai-cast-tutorial-v2'
 
 const listeners = new Set<() => void>()
-const seen = new Set<string>()
+/** アプリを開いてから、もう案内を閉じた人。開き直すと空に戻る */
+const closed = new Set<string>()
 let replay = false
 
-function hasSeen(castId: string): boolean {
-  if (seen.has(castId)) return true
+/** この端末で「今後表示しない」にしているか */
+export function isTutorialHidden(castId: string): boolean {
   try {
     return localStorage.getItem(`${KEY}:${castId}`) !== null
   } catch {
@@ -16,31 +17,32 @@ function hasSeen(castId: string): boolean {
   }
 }
 
-/** 設定から、使い方の案内をもう一度始める */
+/** ボタンから、使い方の案内をもう一度始める */
 export function replayTutorial() {
   replay = true
   listeners.forEach((notify) => notify())
 }
 
-/** 最後まで見た・スキップした。この端末では、次から自動で始まらない */
-export function finishTutorial(castId: string) {
+/** 案内を閉じる。hidden を渡すと「今後表示しない」の設定も変える */
+export function closeTutorial(castId: string, hidden?: boolean) {
   replay = false
-  seen.add(castId)
+  closed.add(castId)
   try {
-    localStorage.setItem(`${KEY}:${castId}`, '1')
+    if (hidden === true) localStorage.setItem(`${KEY}:${castId}`, '1')
+    if (hidden === false) localStorage.removeItem(`${KEY}:${castId}`)
   } catch {
-    // 保存できない環境でも、開いているあいだは出さない
+    // 保存できない環境でも、アプリを開いているあいだは出さない
   }
   listeners.forEach((notify) => notify())
 }
 
-/** 使い方の案内を出すか（その人が初めてホームを開いたとき、または設定から選んだとき） */
+/** 使い方の案内を出すか。「今後表示しない」にするまでは、アプリを開くたびに1回出る */
 export function useTutorialOpen(castId: string): boolean {
   return useSyncExternalStore(
     (notify) => {
       listeners.add(notify)
       return () => listeners.delete(notify)
     },
-    () => replay || !hasSeen(castId),
+    () => replay || !(closed.has(castId) || isTutorialHidden(castId)),
   )
 }

@@ -54,11 +54,11 @@ const STEPS: Step[] = [
   {
     target: '.gh-gear',
     title: '設定',
-    body: '名前・エリア・働ける日を変えられます。この案内も、ここからもう一度見られます。',
+    body: '名前・エリア・働ける日を変えられます。「チュートリアルを見る」もここにあります。',
   },
   {
     title: 'これで準備OK！',
-    body: 'まずは「案件をさがす」を開いてみましょう。キャラを押すと、ひとこと話してくれますよ。',
+    body: 'この案内は、右上の歯車（設定）からいつでも見られます。',
   },
 ]
 
@@ -110,11 +110,16 @@ function placePanel(hole: Box | null, w: number, h: number) {
 /** 初めての人への使い方の案内。ホームの本物のボタンを順に明るく見せて説明する */
 export function CastTutorial({
   equipped,
-  onFinish,
+  initiallyHidden,
+  onClose,
 }: {
   equipped: EquippedLoadout
-  onFinish: () => void
+  /** すでに「今後表示しない」にしているか（ボタンから見直したとき） */
+  initiallyHidden: boolean
+  /** hidden: 「今後表示しない」の選択。途中で閉じたときは渡さない */
+  onClose: (hidden?: boolean) => void
 }) {
+  const [hidden, setHidden] = useState(initiallyHidden)
   const [index, setIndex] = useState(0)
   const [layout, setLayout] = useState<{
     hole: Box | null
@@ -160,11 +165,11 @@ export function CastTutorial({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onFinish()
+      if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onFinish])
+  }, [onClose])
 
   return (
     <div className={`tut ${layout?.hole ? '' : 'tut-plain'}`}>
@@ -203,9 +208,26 @@ export function CastTutorial({
           </span>
         </div>
         <p id="tut-body">{step.body}</p>
+        {last && (
+          <label className="tut-hide">
+            <input
+              type="checkbox"
+              checked={hidden}
+              onChange={(e) => setHidden(e.target.checked)}
+            />
+            <span>
+              チュートリアルを今後表示しない
+              <small>チェックなしなら、次回も出ます</small>
+            </span>
+          </label>
+        )}
         <div className="tut-actions">
           {!last && (
-            <button type="button" className="tut-skip" onClick={onFinish}>
+            <button
+              type="button"
+              className="tut-skip"
+              onClick={() => setIndex(STEPS.length - 1)}
+            >
               スキップ
             </button>
           )}
@@ -222,9 +244,9 @@ export function CastTutorial({
             ref={next}
             type="button"
             className="tut-next"
-            onClick={() => (last ? onFinish() : setIndex(index + 1))}
+            onClick={() => (last ? onClose(hidden) : setIndex(index + 1))}
           >
-            {last ? 'はじめる' : index === 0 ? '案内を見る' : 'つぎへ'}
+            {last ? 'OK' : index === 0 ? '案内を見る' : 'つぎへ'}
           </button>
         </div>
       </div>

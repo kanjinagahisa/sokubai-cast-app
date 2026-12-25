@@ -8,7 +8,11 @@ import {
   TIMECARD_STATUS_LABELS,
   timeCardStatus,
 } from '../../lib/timecards'
-import { finishTutorial, useTutorialOpen } from '../../lib/tutorial'
+import {
+  closeTutorial,
+  isTutorialHidden,
+  useTutorialOpen,
+} from '../../lib/tutorial'
 import { useNow } from '../../lib/useNow'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab, OverallRank } from '../../types'
@@ -38,7 +42,10 @@ export function CastGameHome({
   const theme = useHomeTheme()
   const castId = currentCast.id
   const tutorialOpen = useTutorialOpen(castId)
-  const closeTutorial = useCallback(() => finishTutorial(castId), [castId])
+  const onTutorialClose = useCallback(
+    (hidden?: boolean) => closeTutorial(castId, hidden),
+    [castId],
+  )
   const { equipped } = currentCast
 
   const rank = pointsToRank(currentCast.points, state.settings.rankThresholds)
@@ -158,7 +165,11 @@ export function CastGameHome({
       </div>
 
       {tutorialOpen && (
-        <CastTutorial equipped={equipped} onFinish={closeTutorial} />
+        <CastTutorial
+          equipped={equipped}
+          initiallyHidden={isTutorialHidden(castId)}
+          onClose={onTutorialClose}
+        />
       )}
 
       {newsOpen && (

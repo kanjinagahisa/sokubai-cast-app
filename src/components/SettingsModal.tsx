@@ -286,7 +286,7 @@ export function SettingsModal() {
               className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-700"
             >
               <BookOpen className="h-4 w-4" />
-              アプリの使い方を見る
+              チュートリアルを見る
             </button>
           )}
 
