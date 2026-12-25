@@ -1,0 +1,141 @@
+/* 使い方の案内。.tut が下のボタンを押せないようにおおい、.tut-hole のまわりだけを暗くする */
+.tut {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+}
+.tut-plain {
+  background: rgb(8 10 28 / 0.72);
+}
+.tut-hole {
+  position: absolute;
+  border: 3px solid #ffe08a;
+  border-radius: 16px;
+  box-shadow:
+    0 0 0 200vmax rgb(8 10 28 / 0.72),
+    0 0 22px 4px rgb(255 224 138 / 0.65);
+  transition:
+    left 0.25s ease,
+    top 0.25s ease,
+    width 0.25s ease,
+    height 0.25s ease;
+}
+.tut-panel {
+  position: absolute;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 14px 16px;
+  border: 3px solid #c99a45;
+  border-radius: 16px;
+  background: #fbf4e2;
+  color: #2a1a10;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+}
+.tut-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tut-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.tut-face {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 2px solid #c99a45;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffe3ec, #f3a5bd);
+}
+.tut-plain .tut-face {
+  width: 84px;
+  height: 84px;
+}
+.tut-head small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6b563c;
+}
+.tut-head h2 {
+  font-family: 'Shippori Mincho', 'Noto Sans JP', serif;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.3;
+  word-break: auto-phrase;
+}
+.tut-count {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 700;
+  color: #6b563c;
+  font-variant-numeric: tabular-nums;
+}
+.tut-panel p {
+  margin: 10px 0 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.7;
+  word-break: auto-phrase;
+  text-wrap: pretty;
+}
+.tut-actions {
+  display: flex;
+  gap: 8px;
+}
+.gh .tut-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.gh .tut-actions button:focus-visible {
+  outline-color: #17244d;
+}
+.gh .tut-actions .tut-skip {
+  padding: 0 6px;
+  color: #6b563c;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.gh .tut-actions .tut-back {
+  margin-left: auto;
+  border: 2px solid #c99a45;
+  background: #fff;
+}
+.gh .tut-actions .tut-next {
+  min-width: 108px;
+  background: #9a2119;
+  color: #fff;
+}
+.gh .tut-actions .tut-next:first-child,
+.gh .tut-actions .tut-skip + .tut-next {
+  margin-left: auto;
+}
+/* 背の低い画面（スマホ横向き） */
+@media (max-height: 480px) {
+  .tut-panel {
+    padding: 10px 14px;
+  }
+  .tut-face {
+    width: 44px;
+    height: 44px;
+  }
+  .tut-plain .tut-face {
+    width: 60px;
+    height: 60px;
+  }
+  .tut-panel p {
+    margin: 6px 0 8px;
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tut-hole {
+    transition: none;
+  }
+}

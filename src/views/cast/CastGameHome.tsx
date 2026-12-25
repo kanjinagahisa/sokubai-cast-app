@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { CharaFigure } from '../../components/CharaFigure'
 import { SwitchViewButton } from '../../components/SwitchViewButton'
 import { useHomeTheme } from '../../lib/homeTheme'
@@ -8,10 +8,12 @@ import {
   TIMECARD_STATUS_LABELS,
   timeCardStatus,
 } from '../../lib/timecards'
+import { finishTutorial, useTutorialOpen } from '../../lib/tutorial'
 import { useNow } from '../../lib/useNow'
 import { useAppStore } from '../../store/AppStore'
 import type { CastTab, OverallRank } from '../../types'
 import { CAST_NAV, homeAsset, type CommunityPane } from './castNav'
+import { CastTutorial } from './CastTutorial'
 import { TalkingChara } from './TalkingChara'
 import './CastGameHome.css'
 
@@ -34,6 +36,9 @@ export function CastGameHome({
   const now = useNow(60_000)
 
   const theme = useHomeTheme()
+  const castId = currentCast.id
+  const tutorialOpen = useTutorialOpen(castId)
+  const closeTutorial = useCallback(() => finishTutorial(castId), [castId])
   const { equipped } = currentCast
 
   const rank = pointsToRank(currentCast.points, state.settings.rankThresholds)
@@ -44,7 +49,7 @@ export function CastGameHome({
     <main className="gh" data-theme={theme}>
       <h1 className="sr-only">ソクバイ！キャスト ホーム</h1>
       <img className="gh-backdrop" src={homeAsset(`season/bg_${theme}`)} alt="" />
-      <div className="gh-stage">
+      <div className="gh-stage" inert={tutorialOpen}>
         <TalkingChara
           theme={theme}
           equipped={equipped}
@@ -119,13 +124,25 @@ export function CastGameHome({
         </button>
 
         <div className="gh-main">
-          <button type="button" onClick={() => onOpen('community', 'jobs')}>
+          <button
+            type="button"
+            data-tour="jobs"
+            onClick={() => onOpen('community', 'jobs')}
+          >
             <img src={homeAsset('btn_jobs')} alt="案件をさがす" />
           </button>
-          <button type="button" onClick={() => onOpen('reports')}>
+          <button
+            type="button"
+            data-tour="reports"
+            onClick={() => onOpen('reports')}
+          >
             <img src={homeAsset('btn_report')} alt="実績レポート" />
           </button>
-          <button type="button" onClick={() => onOpen('attendance')}>
+          <button
+            type="button"
+            data-tour="attendance"
+            onClick={() => onOpen('attendance')}
+          >
             <img src={homeAsset('btn_attend')} alt="今日の出勤" />
             {card && <em>{TIMECARD_STATUS_LABELS[timeCardStatus(card, now)]}</em>}
           </button>
@@ -139,6 +156,10 @@ export function CastGameHome({
           ))}
         </nav>
       </div>
+
+      {tutorialOpen && (
+        <CastTutorial equipped={equipped} onFinish={closeTutorial} />
+      )}
 
       {newsOpen && (
         <div className="gh-sheet" onClick={() => setNewsOpen(false)}>

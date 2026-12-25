@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CircleCheck, LogOut, Settings, X } from 'lucide-react'
+import { BookOpen, CircleCheck, LogOut, Settings, X } from 'lucide-react'
 import { getFirebaseStatus, isFirebaseConfigured } from '../lib/firebase'
 import {
   HOME_THEMES,
@@ -8,6 +8,7 @@ import {
   type HomeTheme,
 } from '../lib/homeTheme'
 import { AREAS, WORK_DAYS } from '../lib/ranks'
+import { replayTutorial } from '../lib/tutorial'
 import { useAppStore } from '../store/AppStore'
 import type { AppRole } from '../types'
 
@@ -197,6 +198,7 @@ export function SettingsModal() {
     state,
     currentCast,
     setRole,
+    setCastTab,
     tryEnterAdmin,
     setCurrentCastId,
     setDemoAdminEmail,
@@ -271,6 +273,21 @@ export function SettingsModal() {
                     : 'キャスト'}
               </p>
             </div>
+          )}
+
+          {state.role === 'cast' && (
+            <button
+              type="button"
+              onClick={() => {
+                setSettingsModalOpen(false)
+                setCastTab('home')
+                replayTutorial()
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[14px] border border-slate-200 bg-white py-2.5 text-sm font-bold text-slate-700"
+            >
+              <BookOpen className="h-4 w-4" />
+              アプリの使い方を見る
+            </button>
           )}
 
           {isLive && state.role === 'cast' && <ProfileForm />}
