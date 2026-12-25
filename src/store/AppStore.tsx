@@ -59,6 +59,7 @@ import {
   approveReportDoc,
   createApplication,
   ensureCastProfile,
+  ensureOperatorCastProfile,
   listenAdmins,
   listenApplications,
   listenCasts,
@@ -186,6 +187,8 @@ interface AppStoreValue {
   ) => Promise<{ ok: boolean; message: string }>
   signInGoogle: () => Promise<{ ok: boolean; message: string }>
   signOut: () => Promise<void>
+  /** 運営が、管理画面と利用者画面を行き来する（本番） */
+  switchView: () => Promise<{ ok: boolean; message: string }>
   /** Jobs / applications */
   applyToJob: (
     jobId: string,
@@ -1159,6 +1162,43 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  const switchView = useCallback(async () => {
+    const auth = state.authUser
+    const toCast = auth?.role === 'admin'
+    if (!live || !auth || (!toCast && !auth.viewingAsCast))
+      return { ok: false, message: '画面を切り替えられませんでした' }
+    try {
+      if (toCast) await ensureOperatorCastProfile(auth.uid)
+    } catch {
+      return {
+        ok: false,
+        message: '画面を切り替えられませんでした。もう一度お試しください。',
+      }
+    }
+    // 権限で読む範囲が変わるので、前の画面のデータは残さない
+    savedCastRef.current = null
+    setState((s) => ({
+      ...s,
+      authUser: {
+        ...auth,
+        role: toCast ? 'cast' : 'admin',
+        viewingAsCast: toCast,
+      },
+      role: toCast ? 'cast' : 'admin',
+      castTab: 'home',
+      clientPresentationMode: false,
+      settingsModalOpen: false,
+      currentCastId: toCast ? auth.uid : '',
+      activeChatCastId: toCast ? auth.uid : null,
+      casts: [],
+      reports: [],
+      applications: [],
+      chatMessages: [],
+    }))
+    window.scrollTo(0, 0)
+    return { ok: true, message: '' }
+  }, [live, state.authUser])
+
   const signOut = useCallback(async () => {
     await firebaseSignOut()
     if (!live) {
@@ -1384,6 +1424,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     signUpEmail,
     signInGoogle,
     signOut,
+    switchView,
     applyToJob,
     upsertJob,
     seedSampleJobs,

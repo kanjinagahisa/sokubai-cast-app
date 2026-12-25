@@ -51,7 +51,7 @@ export function AdminDirectory() {
   const casts = useMemo(() => {
     return state.casts
       .filter((cast) => {
-        if (cast.utageStatus !== 'active') return false
+        if (cast.utageStatus !== 'active' || cast.isOperator) return false
         const rank = pointsToRank(cast.points, state.settings.rankThresholds)
         if (rankFilter !== 'すべて' && rank !== rankFilter) return false
         if (areaFilter !== 'すべて' && !cast.areas.includes(areaFilter))
@@ -79,7 +79,9 @@ export function AdminDirectory() {
     categoryFilter,
   ])
 
-  const activeCasts = state.casts.filter((c) => c.utageStatus === 'active')
+  const activeCasts = state.casts.filter(
+    (c) => c.utageStatus === 'active' && !c.isOperator,
+  )
   // 所属は社内の情報なので、商談プレゼンモードには使わない
   const shownCasts = casts.filter(
     (c) => staffFilter === 'すべて' || c.staffType === staffFilter,

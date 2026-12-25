@@ -96,6 +96,21 @@ export async function ensureCastProfile(
   await setDoc(ref, profile)
 }
 
+/** 運営が利用者画面を見るためのプロフィールを用意する。
+ *  もともとキャストだった人や、2回目からは、今あるものをそのまま使う */
+export async function ensureOperatorCastProfile(uid: string): Promise<void> {
+  await ensureCastProfile(uid, '運営')
+  const ref = doc(requireDb(), 'casts', uid)
+  const cast = (await getDoc(ref)).data() as PublicProfile
+  if (cast.utageStatus === 'active') return
+  // 自社雇用にしておくと、時給の表まで見られる
+  await updateDoc(ref, {
+    utageStatus: 'active',
+    isOperator: true,
+    staffType: cast.staffType ?? 'direct',
+  })
+}
+
 /** 自分のプロフィールの、変わった項目だけを保存する。
  *  コインとPtは増減で送り、同時に運営が承認したPtなどを消さないようにする */
 export async function saveOwnCastChanges(

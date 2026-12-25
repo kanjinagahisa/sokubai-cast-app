@@ -264,7 +264,11 @@ export function SettingsModal() {
               </p>
               <p className="text-slate-500">{state.authUser.email}</p>
               <p className="mt-1 font-semibold text-[#1e4fd6]">
-                {state.authUser.role === 'admin' ? '運営' : 'キャスト'}
+                {state.authUser.viewingAsCast
+                  ? '運営（利用者画面を表示中）'
+                  : state.authUser.role === 'admin'
+                    ? '運営'
+                    : 'キャスト'}
               </p>
             </div>
           )}

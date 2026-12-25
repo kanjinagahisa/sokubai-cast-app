@@ -5,6 +5,7 @@ import {
   todayKey,
 } from '../../lib/bonuses'
 import { CharaFigure } from '../../components/CharaFigure'
+import { SwitchViewButton } from '../../components/SwitchViewButton'
 import { useHomeTheme } from '../../lib/homeTheme'
 import { pointsToRank } from '../../lib/ranks'
 import { useAppStore } from '../../store/AppStore'
@@ -84,6 +85,8 @@ export function CastGameHome({
             </span>
           </span>
         </button>
+
+        <SwitchViewButton className="gh-switch" />
 
         <button
           type="button"

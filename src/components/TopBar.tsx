@@ -1,6 +1,7 @@
 import { Home } from 'lucide-react'
 import { CurrencyStrip } from './CurrencyStrip'
 import { SettingsGearButton, SettingsModal } from './SettingsModal'
+import { SwitchViewButton } from './SwitchViewButton'
 import { useAppStore } from '../store/AppStore'
 
 export function TopBar() {
@@ -41,6 +42,7 @@ export function TopBar() {
                 <Home className="h-5 w-5" />
               </button>
             )}
+            {isCast && <SwitchViewButton />}
             <p
               className={`font-display text-lg font-black tracking-tight whitespace-nowrap sm:text-xl ${
                 isCast
@@ -55,6 +57,7 @@ export function TopBar() {
           </div>
 
           <div className="flex items-center gap-2">
+            {isBiz && <SwitchViewButton />}
             {isCast && <CurrencyStrip compact onBlue />}
             <SettingsGearButton onBlue={isCast} />
           </div>

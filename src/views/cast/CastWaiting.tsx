@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CircleCheck, LogOut } from 'lucide-react'
 import { ProfileForm } from '../../components/SettingsModal'
+import { SwitchViewButton } from '../../components/SwitchViewButton'
 import { useAppStore } from '../../store/AppStore'
 
 /** 運営が承認するまで（または停止中）に出す画面 */
@@ -59,6 +60,7 @@ export function CastWaiting() {
             </button>
           </div>
         )}
+        <SwitchViewButton className="w-full justify-center" />
         <button
           type="button"
           onClick={() => void signOut()}

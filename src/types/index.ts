@@ -54,6 +54,8 @@ export interface CastProfile {
   dailyWageHintRank: DailyWageRank
   /** 運営が決める。まだ決めていない人にはない */
   staffType?: StaffType
+  /** 運営が利用者画面を見るためのプロフィール。ランキングとキャスト検索には出さない */
+  isOperator?: boolean
   loginDayIndex: number
   loginStreak: number
   lastLoginClaimDate: string | null
@@ -197,7 +199,10 @@ export interface AuthUserProfile {
   displayName: string
   /** 新規登録で入力したアバター名。Googleログインのときは空 */
   avatarName: string
+  /** 運営が利用者画面を見ている間は 'cast' になる */
   role: UserRole
+  /** 運営が利用者画面を見ている間だけ true */
+  viewingAsCast?: boolean
   createdAt: string
 }
 

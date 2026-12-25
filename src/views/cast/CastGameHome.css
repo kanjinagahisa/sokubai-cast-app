@@ -73,6 +73,14 @@
   top: calc(2 * var(--u));
   width: calc(336 * var(--u));
 }
+.gh-stage .gh-switch {
+  position: absolute;
+  padding: 9px 13px;
+  background: #fff;
+  left: calc(14 * var(--u));
+  top: calc(140 * var(--u));
+  z-index: 2;
+}
 .gh-name-face {
   position: absolute;
   left: 2.8%;
@@ -243,6 +251,9 @@
   .gh-name {
     left: calc(10 * var(--u) + env(safe-area-inset-left));
   }
+  .gh-stage .gh-switch {
+    left: calc(14 * var(--u) + env(safe-area-inset-left));
+  }
   .gh-coin,
   .gh-point,
   .gh-lanterns,
@@ -280,6 +291,10 @@
     top: calc(6 * var(--p));
     width: calc(196 * var(--p));
     z-index: 2;
+  }
+  .gh-stage .gh-switch {
+    left: calc(8 * var(--p));
+    top: calc(90 * var(--p));
   }
   .gh-name-rank {
     font-size: calc(10.5 * var(--p));

@@ -18,7 +18,9 @@ export function CastRankings() {
 
   const ranked = useMemo(() => {
     let list = state.casts.filter(
-      (c) => c.utageStatus === 'active' || c.id === state.currentCastId,
+      (c) =>
+        (c.utageStatus === 'active' && !c.isOperator) ||
+        c.id === state.currentCastId,
     )
     if (area !== 'すべて') {
       list = list.filter((c) => c.areas.includes(area))
