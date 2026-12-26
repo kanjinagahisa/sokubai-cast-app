@@ -53,7 +53,7 @@ export function placeLabel(place: PlaceResult): string {
     case 'none':
       return '位置情報なし'
     case 'unset':
-      return '現場の場所が未登録'
+      return '場所を記録しました（現場は未登録）'
   }
 }
 
@@ -115,6 +115,20 @@ export async function searchAddress(address: string): Promise<AddressHit[]> {
     lat: h.geometry.coordinates[1],
     lng: h.geometry.coordinates[0],
   }))
+}
+
+/** 地図の画像（タイル）の番号と、その中の位置。小数点より下が画像の中の位置になる */
+export function tileAt(
+  p: { lat: number; lng: number },
+  zoom: number,
+): { x: number; y: number; metersPerPixel: number } {
+  const n = 2 ** zoom
+  const lat = (p.lat * Math.PI) / 180
+  return {
+    x: ((p.lng + 180) / 360) * n,
+    y: ((1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2) * n,
+    metersPerPixel: (156_543.03 * Math.cos(lat)) / n,
+  }
 }
 
 export function mapUrl(p: { lat: number; lng: number }): string {

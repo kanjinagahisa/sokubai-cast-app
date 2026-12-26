@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Camera, ChevronLeft, ChevronRight } from 'lucide-react'
 import { NumberField } from '../../components/NumberField'
+import { PlaceMap } from '../../components/PlaceMap'
 import { PhotoThumb, ReportPhotoList } from '../../components/ReportPhotos'
 import { PageTitle, useToast } from '../../components/WaParts'
 import { ATTENDANCE_COINS, ATTENDANCE_PTS, todayKey } from '../../lib/bonuses'
@@ -316,7 +317,7 @@ function ClockIn({ toast }: { toast: (message: string) => void }) {
         className="btn-cast-primary mt-3 min-h-14 w-full !text-lg disabled:opacity-60"
       >
         {step === 'place'
-          ? '場所を確かめています…'
+          ? 'GPSで場所を確かめています…'
           : step === 'save'
             ? '記録しています…'
             : '出勤する'}
@@ -324,7 +325,7 @@ function ClockIn({ toast }: { toast: (message: string) => void }) {
       <p className="mt-3 text-xs text-[var(--wa-sub)]">
         {currentCast.lastAttendanceDate !== todayKey() &&
           `出勤すると${ATTENDANCE_COINS}コインと${ATTENDANCE_PTS}実績Ptがもらえます。`}
-        場所は、出勤を押したときに1回だけ記録します。見られるのは本人と運営だけです。
+        出勤を押すとGPSが動き、その場所を1回だけ記録します。見られるのは本人と運営だけです。
       </p>
     </>
   )
@@ -400,6 +401,7 @@ function FareForm({
 function Punches({ card }: { card: TimeCard }) {
   const { state } = useAppStore()
   const work = workMinutes(card)
+  const place = checkPlace(card.loc, card.venue, state.venues)
   const rows: [string, string][] = [
     ['出勤', jstTime(card.inAt)],
     ...card.breaks.map((b): [string, string] => [
@@ -415,7 +417,7 @@ function Punches({ card }: { card: TimeCard }) {
       ? [
           [
             '場所',
-            placeLabel(checkPlace(card.loc, card.venue, state.venues)),
+            place.kind === 'unset' ? '記録しました' : placeLabel(place),
           ] as [string, string],
         ]
       : []),
@@ -432,6 +434,11 @@ function Punches({ card }: { card: TimeCard }) {
       </dl>
       {card.photoPath && (
         <ReportPhotoList paths={[card.photoPath]} label="到着の写真" />
+      )}
+      {card.loc && (
+        <div className="mt-3">
+          <PlaceMap loc={card.loc} label="出勤した場所" />
+        </div>
       )}
     </>
   )

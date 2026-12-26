@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { NumberField } from '../../components/NumberField'
+import { PlaceMap } from '../../components/PlaceMap'
 import { ReportPhotoList } from '../../components/ReportPhotos'
 import {
   checkPlace,
-  mapUrl,
   needsPlaceCheck,
   placeLabel,
 } from '../../lib/places'
@@ -33,6 +33,9 @@ import { useNow } from '../../lib/useNow'
 import { useAppStore } from '../../store/AppStore'
 import type { TimeCard } from '../../types'
 import { AdminVenues } from './AdminVenues'
+
+/** 出勤の報告を一度に出す件数 */
+const ARRIVALS_STEP = 6
 
 const STATUS_CLASS: Record<TimeCardStatus, string> = {
   working: 'bg-emerald-100 text-emerald-800',
@@ -69,6 +72,7 @@ export function AdminTimecards() {
     card?: TimeCard
   } | null>(null)
   const [message, setMessage] = useState('')
+  const [shown, setShown] = useState(ARRIVALS_STEP)
 
   const cards = state.timecards.filter((c) => c.date.startsWith(month))
   const name = (id: string) =>
@@ -83,6 +87,10 @@ export function AdminTimecards() {
       needsPlaceCheck(c, state.venues),
   )
   const fares = cards.filter(needsFareCheck)
+  // 確認が必要な記録は、上の欄に写真と地図が出ているので繰り返さない
+  const arrivals = cards
+    .filter((c) => c.photoPath && !needsPlaceCheck(c, state.venues))
+    .sort((a, b) => b.inAt.localeCompare(a.inAt))
   const people = [...new Set(cards.map((c) => c.castId))]
     .map((id) => ({
       id,
@@ -224,6 +232,38 @@ export function AdminTimecards() {
               </li>
             ))}
           </ul>
+        </section>
+      )}
+
+      {arrivals.length > 0 && (
+        <section className="rounded-[24px] bg-white p-4 shadow-card">
+          <h2 className="font-bold">出勤の報告（写真と場所）</h2>
+          <ul className="mt-2 grid gap-3 lg:grid-cols-2">
+            {arrivals.slice(0, shown).map((c) => (
+              <li
+                key={c.id}
+                className="min-w-0 rounded-xl bg-slate-50 p-3 text-sm"
+              >
+                <p className="break-words">
+                  <b>{name(c.castId)}</b>
+                  <span className="ml-2 text-xs text-slate-600">
+                    {dateLabel(c.date)} {jstTime(c.inAt)}に出勤
+                    {c.venue && `・${c.venue}`}
+                  </span>
+                </p>
+                <Arrival card={c} />
+              </li>
+            ))}
+          </ul>
+          {arrivals.length > shown && (
+            <button
+              type="button"
+              className="mt-3 w-full rounded-xl bg-slate-100 py-2.5 text-sm font-bold text-slate-700"
+              onClick={() => setShown(shown + ARRIVALS_STEP)}
+            >
+              もっと見る（あと{arrivals.length - shown}件）
+            </button>
+          )}
         </section>
       )}
 
@@ -380,13 +420,15 @@ function Arrival({ card }: { card: TimeCard }) {
   const { state } = useAppStore()
   const place = checkPlace(card.loc, card.venue, state.venues)
   return (
-    <div className="mt-1.5 flex items-center gap-3">
+    <div className="mt-1.5 flex flex-wrap items-end gap-3">
       {card.photoPath && (
-        <ReportPhotoList paths={[card.photoPath]} label="到着の写真" />
+        <div className="report-photos-large">
+          <ReportPhotoList paths={[card.photoPath]} label="到着の写真" />
+        </div>
       )}
-      <div className="text-xs">
+      <div className="min-w-44 flex-1 text-xs">
         <p
-          className={`font-bold ${
+          className={`mb-1.5 font-bold ${
             place.kind === 'ok'
               ? 'text-emerald-700'
               : place.kind === 'unset'
@@ -397,16 +439,7 @@ function Arrival({ card }: { card: TimeCard }) {
           {placeLabel(place)}
           {card.locChecked && place.kind !== 'ok' && '（確認済み）'}
         </p>
-        {card.loc && (
-          <a
-            href={mapUrl(card.loc)}
-            target="_blank"
-            rel="noreferrer"
-            className="underline"
-          >
-            出勤した場所を地図で見る
-          </a>
-        )}
+        {card.loc && <PlaceMap loc={card.loc} label="出勤した場所" />}
       </div>
     </div>
   )

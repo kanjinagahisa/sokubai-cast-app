@@ -117,3 +117,8 @@ div.report-photos > ul {
   color: #2a1a10;
   font-weight: 800;
 }
+/* 地図とならべるときの、大きめの写真 */
+.report-photos-large :is(.report-photos-thumb, .report-photos-empty) {
+  width: 144px;
+  height: 144px;
+}
