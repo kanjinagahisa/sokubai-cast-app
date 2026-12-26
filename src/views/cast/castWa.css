@@ -344,16 +344,16 @@
   font-size: 14px;
   font-weight: 700;
 }
-/* マイページの中の選ぶボタンは、和風の色にそろえる */
-.wa-mypage .check-chip {
+/* キャスト画面の選ぶボタンは、和風の色にそろえる */
+.app-shell-cast .check-chip {
   border-color: var(--wa-gold);
   background: #fff;
   color: var(--wa-ink);
 }
-.wa-mypage .area-chosen {
+.app-shell-cast .area-chosen {
   background: var(--wa-navy);
 }
-.wa-mypage .check-chip:has(:checked) {
+.app-shell-cast .check-chip:has(:checked) {
   border-color: var(--wa-navy);
   background: var(--wa-navy);
   color: #fff;
